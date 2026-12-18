@@ -423,7 +423,7 @@ export default function DiscoveryLab() {
             <small>Repeated catalogue association is a stronger screening clue, not confirmation. Review each exposure, timing, observer coordinates and full error budget independently.</small>
           </div>}
           {fit.status==="preliminary_linear_fit"&&<div className="discovery-track">
-            <b>Orbit-fitting preparation · weighted linear sky-plane fit</b>
+            <b>Orbit-fitting preparation · weighted linear gnomonic sky-plane fit</b>
             <span>East {fit.eastRateArcsecPerMinute.toFixed(4)}″/min · North {fit.northRateArcsecPerMinute.toFixed(4)}″/min</span>
             <span>Fit residual RMS {fit.rmsResidualArcsec.toFixed(3)}″ · {fit.count} positions · {fit.baselineMinutes.toFixed(1)} min baseline</span>
             <small>{fit.caveat}</small>
