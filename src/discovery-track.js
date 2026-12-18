@@ -36,9 +36,10 @@ export function angularTrackMetrics(observations){
 
 export function fitLinearApparentMotion(observations){
   const rows=(observations||[])
-    .filter(o=>o.ra_deg!=null&&o.dec_deg!=null&&Number.isFinite(Number(o.ra_deg))&&Number.isFinite(Number(o.dec_deg))&&Number.isFinite(Date.parse(o.observed_at)))
+    .filter(o=>o.ra_deg!==null&&o.ra_deg!==undefined&&o.dec_deg!==null&&o.dec_deg!==undefined&&Number.isFinite(Number(o.ra_deg))&&Number(o.ra_deg)>=0&&Number(o.ra_deg)<360&&Number.isFinite(Number(o.dec_deg))&&Number(o.dec_deg)>=-90&&Number(o.dec_deg)<=90&&Number.isFinite(Date.parse(o.observed_at)))
     .slice().sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at));
   if(rows.length<3)return {status:"insufficient_observations",count:rows.length,required:3};
+  if(new Set(rows.map(o=>Date.parse(o.observed_at))).size<2)return {status:"insufficient_time_baseline",count:rows.length};
   const reference=rows[0],ra0=rad(Number(reference.ra_deg)),dec0=rad(Number(reference.dec_deg));
   const t0=Date.parse(reference.observed_at);
   const points=rows.map(o=>{
