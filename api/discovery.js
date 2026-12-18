@@ -118,7 +118,7 @@ export default async function handler(req, res) {
           const updated = await withUserTransaction(user.id, async db => {
             const result = await db.query(
               "update discovery_images set upload_status='validated',fits_valid=$1,fits_header=$2::jsonb,metadata=metadata || $3::jsonb where id=$4::uuid and user_id=$5 returning id,file_name,media_type,byte_size,sha256,captured_at,image_format,upload_status,fits_valid,fits_header,plate_solve_status,created_at",
-              [image.image_format === "fits" ? true : null,JSON.stringify(fitsHeader),JSON.stringify({validatedAt:new Date().toISOString(),validation:"header-and-signature"}),imageId,user.id]
+              [image.image_format === "fits" ? true : null,JSON.stringify(fitsHeader),JSON.stringify({validatedAt:new Date().toISOString(),validation:"header-and-signature",storageEtag:head.ETag||null}),imageId,user.id]
             );
             return result.rows[0];
           });
@@ -136,10 +136,14 @@ export default async function handler(req, res) {
         const imageId = String(body.imageId || "");
         if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
         const image = await withUserTransaction(user.id, async db => {
-          const result = await db.query("select storage_key,upload_status from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          const result = await db.query("select storage_key,upload_status,metadata from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
           return result.rows[0] || null;
         });
         if (!image || image.upload_status !== "validated") return res.status(404).json({ error: "Validated image not found." });
+        const current = await inspectDiscoveryObject(image.storage_key);
+        if (image.metadata?.storageEtag && current.ETag !== image.metadata.storageEtag) {
+          return res.status(409).json({ error: "Stored evidence changed after validation. Re-upload and validate it again." });
+        }
         const url = await presignDiscoveryDownload(image.storage_key);
         return res.status(200).json({ url, expiresInSeconds: 300 });
       }
@@ -154,6 +158,10 @@ export default async function handler(req, res) {
           return result.rows[0] || null;
         });
         if (!image || image.upload_status !== "validated") return res.status(404).json({ error: "Validated private image not found." });
+        const currentObject = await inspectDiscoveryObject(image.storage_key);
+        if (image.metadata?.storageEtag && currentObject.ETag !== image.metadata.storageEtag) {
+          return res.status(409).json({ error: "Stored evidence changed after validation. Re-upload and validate it again before plate solving." });
+        }
         if (image.plate_solve_submission_id) return res.status(200).json({ status:image.plate_solve_status,submissionId:image.plate_solve_submission_id,message:"A plate-solving submission already exists for this image." });
         const bytes = await readDiscoveryObject(image.storage_key);
         const loginBody = new URLSearchParams({ "request-json": JSON.stringify({ apikey: apiKey }) });
