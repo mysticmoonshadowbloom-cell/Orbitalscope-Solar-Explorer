@@ -162,3 +162,12 @@
 - Added shared Vercel rewrites for `/api/sky` and `/api/sky-calendar` to avoid increasing the Serverless Function count.
 - Added data-source provenance and updated the Data Sources screen to distinguish connected services from planned integrations.
 - Build, live Preview API tests, Android browser geolocation permission flow, and location-specific observing validation remain pending. Production resources remain untouched.
+
+
+### Preview verification addendum — 2026-12-18
+- Preview deployment `dpl_Ewv6aC8tDW84RLN3sGgwgLLdjWQW` (commit `5ca26ac`) reached READY and built the local-sky/calendar interface successfully.
+- `/api/sky-calendar?year=2027` returned HTTP 200 with year-specific USNO season events, primary lunar phases and global solar-eclipse dates.
+- `/api/sky` returned HTTP 200 with 25 hourly topocentric rows for test observer coordinates for individual Sun/Jupiter requests; the full nine-body set also returned 25 rows per body when requested in batches of three.
+- Nine simultaneous Horizons requests caused intermittent upstream HTTP 502 responses. The current branch implementation limits the client to three concurrent body queries; the batched nine-body test passed.
+- Latest source refinements are committed on `feature/auth-foundation` after the READY deployment. Vercel rejected a new deployment API request with `api-deployments-free-per-day` (retry after 24 hours); no CLI deployment fallback was available in the connected environment. Therefore, the latest concurrency and event-label refinements are committed but not yet deployed to Preview.
+- No production deployment, production schema change, or persistent location storage was performed.
