@@ -1,5 +1,6 @@
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "../../lib/auth.js";
 
-export const config = { runtime: "nodejs" };
-export default toNodeHandler(auth);
+// Better Auth reads the raw request stream; Vercel's body parser must stay disabled.
+export const config = { api: { bodyParser: false } };
+export default toNodeHandler(auth.handler);
