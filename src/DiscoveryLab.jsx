@@ -251,9 +251,13 @@ export default function DiscoveryLab() {
           {image.upload_status==="validated"&&<button type="button" disabled={busy} onClick={()=>downloadEvidence(image)}>Download</button>}
           {image.upload_status==="validated"&&<button type="button" disabled={busy||!data.plateSolveConfigured||image.plate_solve_status!=="not_requested"} onClick={()=>solveImage(image)}>Plate solve</button>}
           {["queued","solving"].includes(image.plate_solve_status)&&<button type="button" disabled={busy} onClick={()=>refreshPlateSolve(image)}>Check solve</button>}
-          {image.upload_status==="validated"&&image.plate_solve_status==="solved"&&<button type="button" disabled={crossmatchBusy===image.id||!crossmatchSite.latitude||!crossmatchSite.longitude} onClick={()=>crossmatchImage(image)}>{crossmatchBusy===image.id?"Checking JPL…":"Check known asteroids / comets"}</button>}
+          {image.upload_status==="validated"&&image.plate_solve_status==="solved"&&<button type="button" disabled={crossmatchBusy===image.id||!image.candidate_id||!crossmatchSite.latitude||!crossmatchSite.longitude} onClick={()=>crossmatchImage(image)}>{crossmatchBusy===image.id?"Checking JPL…":"Check known asteroids / comets"}</button>}
           <span>{image.plate_solve_status?.replaceAll("_"," ")}</span>
         </div>
+        {data.matches.filter(match=>match.candidate_id===image.candidate_id&&match.catalogue==="NASA/JPL SB Ident").length>0&&<div className="discovery-motion-results">
+          <b>Saved JPL catalogue comparison</b>
+          {data.matches.filter(match=>match.candidate_id===image.candidate_id&&match.catalogue==="NASA/JPL SB Ident").map(match=><small key={match.id}>{match.matched_designation||"No known object returned"} · {match.match_status.replaceAll("_"," ")}{match.angular_separation_arcsec!=null?" · "+Number(match.angular_separation_arcsec).toFixed(1)+"″ from field centre":""} · queried {fmt(match.queried_at)}</small>)}
+        </div>}
         {crossmatchResults[image.id]&&<div className="discovery-motion-results">
           <b>JPL comparison · {crossmatchResults[image.id].asteroids.length} asteroid(s), {crossmatchResults[image.id].comets.length} comet(s)</b>
           <small>Exposure: {fmt(crossmatchResults[image.id].observationTime)} · Field radius: {crossmatchResults[image.id].fieldRadiusDeg}° · Two-pass identification</small>
