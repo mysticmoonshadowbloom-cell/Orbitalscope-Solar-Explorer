@@ -47,7 +47,7 @@ function findBrightSources(frame, maxSources=500) {
 export function detectMovingSources(frames, options={}) {
   if(!Array.isArray(frames)||frames.length!==3) throw new Error("Exactly three registered frames are required.");
   const {width,height}=frames[0];
-  if(!width||!height||width>4096||height>4096||width*height>16777216) throw new Error("Frame dimensions must be no larger than 4096 × 4096 and 16 megapixels.");
+  if(!width||!height||width>2048||height>2048||width*height>4194304) throw new Error("Frame dimensions must be no larger than 2048 × 2048 and 4 megapixels after browser-side downsampling.");
   if(frames.some(f=>f.width!==width||f.height!==height||!f.data||f.data.length!==width*height*4)) throw new Error("All three frames must have identical dimensions and valid RGBA pixel data.");
   const times=frames.map(f=>new Date(f.observedAt).getTime());
   if(times.some(t=>!Number.isFinite(t))||!(times[0]<times[1]&&times[1]<times[2])) throw new Error("Enter three valid observation times in strictly increasing order.");
@@ -76,5 +76,5 @@ export function detectMovingSources(frames, options={}) {
       peakLevels:[a.peak,b.peak,c.peak]
     });
   }
-  return {width,height,sourceCounts:detected.map(x=>x.sources.length),backgroundLevels:detected.map(x=>Number(x.background.toFixed(2))),candidates:candidates.slice(0,100),method:"three-frame registered raster centroid track",scientificLimitations:["This is a screening heuristic, not validated astrometry.","Frames must be calibrated and accurately registered to the same pixel grid.","Cosmic rays, hot pixels, satellites, aircraft and image artefacts can create false candidates.","No RA/Dec or orbit is calculated without a plate solution and time-aware WCS."]};
+  return {width,height,sourceCounts:detected.map(x=>x.sources.length),backgroundLevels:detected.map(x=>Number(x.background.toFixed(2))),candidates:candidates.slice(0,100),method:"three-frame registered raster centroid track",scientificLimitations:["This is a screening heuristic, not validated astrometry.","Pixel coordinates refer to the browser-resampled image grid, not the original sensor grid.","Frames must be calibrated and accurately registered to the same pixel grid.","Cosmic rays, hot pixels, satellites, aircraft and image artefacts can create false candidates.","No RA/Dec or orbit is calculated without a plate solution and time-aware WCS."]};
 }
