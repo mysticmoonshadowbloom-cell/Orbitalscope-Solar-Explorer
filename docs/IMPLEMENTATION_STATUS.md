@@ -263,3 +263,6 @@
 - Added short-lived authenticated download URLs for validated evidence. Stored S3 ETags are checked before download and plate-solving to detect post-validation object replacement.
 - Mobile raster screening downsamples images to a maximum 2048-pixel side to bound Android memory use. Reported positions remain resampled pixel coordinates.
 - Added an explicit note that the compact point-source screen does not automatically detect diffuse comet coma/tail morphology.
+
+
+- Optimized Astrometry.net submission to send a 15-minute signed GET URL for the private image rather than proxying the full binary through a Vercel function. The signed URL is passed only to Astrometry.net's URL-upload API; object-storage credentials remain server-side.
