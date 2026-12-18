@@ -322,14 +322,14 @@ export default async function handler(req, res) {
           if(!matched.some(x=>x.provisionalStatus==="possible_match")){
             await db.query(
               "insert into discovery_matches (user_id,candidate_id,observation_id,catalogue,match_status,response_metadata) values ($1,$2,$3::uuid,'NASA/JPL SB Ident target','no_match',$4::jsonb)",
-              [user.id,observation.candidate_id,observationId,JSON.stringify({queriedAt:result.queriedAt,observationTime:result.observationTime,measuredPosition:result.measuredPosition,searchHalfWidthDeg,provisionalToleranceArcsec:ranked.toleranceArcsec,method:result.method,caveat:result.caveat,nearbyUnreviewed:matched.length})]
+              [user.id,observation.candidate_id,observationId,JSON.stringify({queriedAt:result.queriedAt,observationTime:result.observationTime,jplPredictionTimeUtc:result.jplPredictionTimeUtc,timestampRoundingOffsetMs:result.timestampRoundingOffsetMs,measuredPosition:result.measuredPosition,searchHalfWidthDeg,provisionalToleranceArcsec:ranked.toleranceArcsec,method:result.method,caveat:result.caveat,nearbyUnreviewed:matched.length})]
             );
           }
           for(const match of matched){
             await db.query(
               "insert into discovery_matches (user_id,candidate_id,observation_id,catalogue,matched_designation,angular_separation_arcsec,match_status,response_metadata) values ($1,$2,$3::uuid,'NASA/JPL SB Ident target',$4,$5,$6,$7::jsonb)",
               [user.id,observation.candidate_id,observationId,match.designation,match.separationArcsec,match.provisionalStatus,
-                JSON.stringify({kind:match.kind,predictedRaDeg:match.predictedRaDeg,predictedDecDeg:match.predictedDecDeg,ra:match.ra,dec:match.dec,visualMagnitude:Number.isFinite(match.visualMagnitude)?match.visualMagnitude:null,raRateDegPerSec:Number.isFinite(match.raRateDegPerSec)?match.raRateDegPerSec:null,decRateDegPerSec:Number.isFinite(match.decRateDegPerSec)?match.decRateDegPerSec:null,queriedAt:result.queriedAt,observationTime:result.observationTime,provisionalToleranceArcsec:ranked.toleranceArcsec,apiVersion:"1.1",caveat:result.caveat})]
+                JSON.stringify({kind:match.kind,predictedRaDeg:match.predictedRaDeg,predictedDecDeg:match.predictedDecDeg,ra:match.ra,dec:match.dec,visualMagnitude:Number.isFinite(match.visualMagnitude)?match.visualMagnitude:null,raRateDegPerSec:Number.isFinite(match.raRateDegPerSec)?match.raRateDegPerSec:null,decRateDegPerSec:Number.isFinite(match.decRateDegPerSec)?match.decRateDegPerSec:null,queriedAt:result.queriedAt,observationTime:result.observationTime,jplPredictionTimeUtc:result.jplPredictionTimeUtc,timestampRoundingOffsetMs:result.timestampRoundingOffsetMs,provisionalToleranceArcsec:ranked.toleranceArcsec,apiVersion:"1.1",caveat:result.caveat})]
             );
           }
         });
