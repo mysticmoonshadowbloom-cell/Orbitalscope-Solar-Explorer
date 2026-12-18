@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
 import { detectMovingSources } from "./discovery-science.js";
+import { decodeFitsImage, extractCentroids, pixelToSky } from "../lib/discovery-astrometry.js";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -39,6 +40,10 @@ export default function DiscoveryLab() {
   const [crossmatchSite,setCrossmatchSite] = useState({latitude:"",longitude:"",altitudeM:"0",magnitudeLimit:"22"});
   const [crossmatchBusy,setCrossmatchBusy] = useState("");
   const [crossmatchResults,setCrossmatchResults] = useState({});
+  const [astrometryBusy,setAstrometryBusy] = useState("");
+  const [astrometryResults,setAstrometryResults] = useState({});
+  const [adesStationCode,setAdesStationCode] = useState("");
+  const [adesCatalogue,setAdesCatalogue] = useState("");
 
   async function refresh() {
     setLoading(true); setError("");
