@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       const data = await withUserTransaction(user.id, async (db) => {
-        const [candidates, sessions, observations] = await Promise.all([
+        const [candidates, sessions, observations, images] = await Promise.all([
           db.query(`select c.id, c.candidate_type, c.provisional_name, c.status, c.source,
                           c.external_designation, c.first_detected_at, c.notes, c.created_at, c.updated_at,
                           count(o.id)::int as observation_count,
