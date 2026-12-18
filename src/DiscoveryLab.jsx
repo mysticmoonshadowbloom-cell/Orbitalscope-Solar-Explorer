@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
+import { detectMovingSources } from "./discovery-science.js";
 import DiscoveryImageIntake from "./DiscoveryImageIntake.jsx";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
@@ -25,6 +26,15 @@ export default function DiscoveryLab() {
   const [selected,setSelected] = useState("");
   const [filter,setFilter] = useState("all");
   const [busy,setBusy] = useState(false);
+  const [evidenceFile,setEvidenceFile] = useState(null);
+  const [evidenceCandidate,setEvidenceCandidate] = useState("");
+  const [evidenceCapturedAt,setEvidenceCapturedAt] = useState("");
+  const [uploading,setUploading] = useState(false);
+  const [frameFiles,setFrameFiles] = useState([]);
+  const [frameTimes,setFrameTimes] = useState(["","",""]);
+  const [framesRegistered,setFramesRegistered] = useState(false);
+  const [motionBusy,setMotionBusy] = useState(false);
+  const [motionResult,setMotionResult] = useState(null);
   async function refresh() {
     setLoading(true); setError("");
     try { const result = await request("/api/discovery"); setData(result); }
@@ -34,6 +44,78 @@ export default function DiscoveryLab() {
   useEffect(()=>{ refresh(); },[]);
   const visible = useMemo(()=>data.candidates.filter(c=>filter==="all"||c.candidate_type===filter),[data.candidates,filter]);
   const activeCandidate = data.candidates.find(c=>c.id===selected) || visible[0] || null;
+  async function uploadEvidence(e) {
+    e.preventDefault();
+    if(!evidenceFile) return;
+    setUploading(true); setError(""); setNotice("");
+    try {
+      const extension=evidenceFile.name.toLowerCase();
+      const isFits=/\.(fits|fit|fts|fits\.fz)$/.test(extension);
+      const mediaType=evidenceFile.type || (isFits?"application/fits":"application/octet-stream");
+      const digest=await crypto.subtle.digest("SHA-256",await evidenceFile.arrayBuffer());
+      const sha256=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+      const prepared=await request("/api/discovery",{method:"POST",body:JSON.stringify({
+        action:"prepare-image-upload",fileName:evidenceFile.name,mediaType,byteSize:evidenceFile.size,sha256,
+        candidateId:evidenceCandidate||null,capturedAt:evidenceCapturedAt?new Date(evidenceCapturedAt).toISOString():null
+      })});
+      const transfer=await fetch(prepared.upload.url,{method:prepared.upload.method,headers:prepared.upload.headers,body:evidenceFile});
+      if(!transfer.ok) throw new Error("Private object-storage upload failed ("+transfer.status+"). Retry the upload.");
+      const confirmed=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"confirm-image-upload",imageId:prepared.image.id})});
+      setNotice("Evidence uploaded and validated privately: "+confirmed.image.file_name);
+      setEvidenceFile(null);setEvidenceCapturedAt("");
+      await refresh();
+    } catch(err) { setError(err.message); }
+    finally { setUploading(false); }
+  }
+  async function solveImage(image) {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const result=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"plate-solve",imageId:image.id})});
+      setNotice(result.message||"Plate-solving job submitted.");await refresh();
+    } catch(err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  async function refreshPlateSolve(image) {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const result=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"plate-solve-status",imageId:image.id})});
+      setNotice("Plate-solving status: "+result.status+(result.result?.centerRaDeg!=null?" · field centre RA "+Number(result.result.centerRaDeg).toFixed(5)+"°, Dec "+Number(result.result.centerDecDeg).toFixed(5)+"°":""));
+      await refresh();
+    } catch(err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  async function runMotionScreen() {
+    setMotionBusy(true);setError("");setNotice("");setMotionResult(null);
+    try {
+      if(frameFiles.length!==3) throw new Error("Select exactly three PNG, JPEG or WebP frames.");
+      if(!framesRegistered) throw new Error("Confirm that all three frames are calibrated and registered to the same pixel grid.");
+      if(frameTimes.some(v=>!v)) throw new Error("Enter the observation time for all three frames.");
+      const frames=[];
+      for(let i=0;i<3;i++) {
+        const bitmap=await createImageBitmap(frameFiles[i]);
+        const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+        const context=canvas.getContext("2d",{willReadFrequently:true});
+        context.drawImage(bitmap,0,0);bitmap.close?.();
+        frames.push({width:canvas.width,height:canvas.height,data:context.getImageData(0,0,canvas.width,canvas.height).data,observedAt:new Date(frameTimes[i]).toISOString()});
+      }
+      const result=detectMovingSources(frames);
+      setMotionResult(result);
+      setNotice("Screening complete. "+result.candidates.length+" possible moving-source track(s) found. These are unverified pixel-space candidates.");
+    } catch(err) { setError(err.message); }
+    finally { setMotionBusy(false); }
+  }
+  async function saveMotionCandidate(track,index) {
+    setBusy(true);setError("");
+    try {
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({
+        action:"candidate",candidateType:"asteroid",provisionalName:"Raster-track-"+new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+(index+1),
+        source:"automated-raster-screen",firstDetectedAt:new Date(frameTimes[0]).toISOString(),
+        notes:"Preliminary three-frame registered raster screen. Pixel centroids: "+JSON.stringify(track)+". Not a confirmed object; plate-solve, astrometry, catalogue cross-match and independent follow-up are still required."
+      })});
+      setNotice("Provisional moving-source candidate saved to your private register.");await refresh();
+    } catch(err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
   async function createCandidate(e) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
@@ -67,9 +149,9 @@ export default function DiscoveryLab() {
   return <main className="discovery-lab">
     <header className="discovery-hero">
       <div><small>ORBIT SCOPE · SCIENTIFIC WORKSPACE</small><h2>Discovery Lab</h2><p>Record observations, organise candidates and build an auditable research history for asteroids, comets and meteor events.</p></div>
-      <div className="discovery-mode"><b>PRIVATE RESEARCH</b><span>Preview foundation · Manual measurements</span></div>
+      <div className="discovery-mode"><b>PRIVATE RESEARCH</b><span>Image intake · FITS validation · Preliminary screening</span></div>
     </header>
-    <div className="discovery-notice"><b>Scientific status:</b> Candidate logging is implemented. Automated plate solving, image upload/storage, moving-object detection, MPC cross-matching and orbit fitting are not yet enabled. A saved candidate is not an official discovery.</div>
+    <div className="discovery-notice"><b>Scientific status:</b> Private image intake, FITS header validation and three-frame raster screening are available in this Preview build. Plate solving requires an Astrometry.net API key. Raster tracks are provisional pixel-space detections, not validated astrometry or official discoveries.</div>
     {error&&<p className="discovery-error" role="alert">{error}</p>}
     {notice&&<p className="discovery-success" role="status">{notice}</p>}
     <section className="discovery-stats">
@@ -113,6 +195,44 @@ export default function DiscoveryLab() {
       <button disabled={busy}>{busy?"Saving…":"Save observing session"}</button>
     </form>
     <DiscoveryImageIntake candidates={data.candidates} />
+    <form className="discovery-card discovery-evidence" onSubmit={uploadEvidence}>
+      <div className="discovery-card-head"><div><small>STEP 04 · EVIDENCE INTAKE</small><h3>Upload observation image</h3></div><span>Private storage</span></div>
+      <p className="discovery-muted">Accepted: FITS / FIT / FTS, PNG, JPEG and WebP. Maximum 100 MB per image. FITS headers are checked server-side before the image is marked validated.</p>
+      <label>Evidence file<input required type="file" accept=".fits,.fit,.fts,.fz,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/fits" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)}/></label>
+      <div className="discovery-two"><label>Link to candidate (optional)<select value={evidenceCandidate} onChange={e=>setEvidenceCandidate(e.target.value)}><option value="">No candidate association</option>{data.candidates.map(c=><option key={c.id} value={c.id}>{c.provisional_name}</option>)}</select></label><label>Capture time (optional)<input type="datetime-local" value={evidenceCapturedAt} onChange={e=>setEvidenceCapturedAt(e.target.value)}/></label></div>
+      <button disabled={uploading||!evidenceFile}>{uploading?"Uploading and validating…":"Upload private evidence"}</button>
+      <small className="discovery-muted">A SHA-256 checksum is calculated in your browser and stored with the evidence metadata. Upload bytes go directly to the private Neon Preview bucket.</small>
+    </form>
+    <section className="discovery-card discovery-register">
+      <div className="discovery-card-head"><div><small>STEP 05 · ASTROMETRY</small><h3>Plate-solving & image evidence</h3></div><span>{data.plateSolveConfigured?"Astrometry.net configured":"API key required"}</span></div>
+      <p className="discovery-muted">Plate solving maps image pixels to celestial coordinates. The service receives the selected image; requests are marked non-public in the Astrometry.net submission settings. Its calibration centre is not automatically treated as the moving object's position.</p>
+      {!data.plateSolveConfigured&&<p className="discovery-muted">To enable this integration, add ASTROMETRY_NET_API_KEY as an encrypted Preview-only Vercel environment variable for feature/auth-foundation.</p>}
+      {data.images.length===0&&<p className="discovery-muted">No evidence images uploaded yet.</p>}
+      {data.images.map(image=><article className="discovery-image-row" key={image.id}>
+        <div className="discovery-image-info"><b>{image.file_name}</b><small>{image.image_format?.toUpperCase()} · {(Number(image.byte_size)/1048576).toFixed(2)} MB · {image.upload_status}</small>
+          {image.image_format==="fits"&&image.fits_valid&&<small>FITS {image.fits_header?.width} × {image.fits_header?.height} · BITPIX {image.fits_header?.bitpix}</small>}
+          {image.plate_solve_result?.centerRaDeg!=null&&<small>Field centre: RA {Number(image.plate_solve_result.centerRaDeg).toFixed(5)}° · Dec {Number(image.plate_solve_result.centerDecDeg).toFixed(5)}°</small>}
+        </div>
+        <div className="discovery-image-actions">
+          {image.upload_status==="validated"&&<button type="button" disabled={busy||!data.plateSolveConfigured||image.plate_solve_status!=="not_requested"} onClick={()=>solveImage(image)}>Plate solve</button>}
+          {["queued","solving"].includes(image.plate_solve_status)&&<button type="button" disabled={busy} onClick={()=>refreshPlateSolve(image)}>Check solve</button>}
+          <span>{image.plate_solve_status?.replaceAll("_"," ")}</span>
+        </div>
+      </article>)}
+    </section>
+    <section className="discovery-card discovery-motion">
+      <div className="discovery-card-head"><div><small>STEP 06 · MOVING-SOURCE SCREEN</small><h3>Three-frame asteroid / comet screening</h3></div><span>Pixel-space only</span></div>
+      <p className="discovery-muted">Choose three sequential PNG/JPEG/WebP images of the same field. They must already be calibrated and registered to the same pixel grid. This lightweight screen searches for bright point sources with approximately linear motion.</p>
+      <label>Three registered image frames<input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e=>setFrameFiles(Array.from(e.target.files||[]).slice(0,3))}/><small>{frameFiles.length} of 3 selected</small></label>
+      {frameFiles.map((file,i)=><div className="discovery-two" key={i}><label>Frame {i+1}: {file.name}</label><label>Observation time<input type="datetime-local" value={frameTimes[i]} onChange={e=>setFrameTimes(old=>old.map((v,j)=>j===i?e.target.value:v))}/></label></div>)}
+      <label className="discovery-check"><input type="checkbox" checked={framesRegistered} onChange={e=>setFramesRegistered(e.target.checked)}/> I confirm these frames are calibrated and registered to the same pixel grid.</label>
+      <button type="button" disabled={motionBusy||frameFiles.length!==3||!framesRegistered} onClick={runMotionScreen}>{motionBusy?"Analysing frames…":"Run preliminary moving-source screen"}</button>
+      {motionResult&&<div className="discovery-motion-results">
+        <b>{motionResult.candidates.length} possible track(s)</b><small>{motionResult.width} × {motionResult.height}px · source counts {motionResult.sourceCounts.join(" / ")} · {motionResult.method}</small>
+        {motionResult.candidates.map((track,i)=><article className="discovery-track" key={i}><div><b>Track {i+1}</b><small>Start {track.frame1.x}, {track.frame1.y}px → end {track.frame3.x}, {track.frame3.y}px · {track.displacementPixels}px total</small><small>Average {track.averageMotionPixelsPerSecond}px/s · linear residual {track.linearResidualPixels}px</small></div><button type="button" disabled={busy} onClick={()=>saveMotionCandidate(track,i)}>Save provisional candidate</button></article>)}
+        {motionResult.scientificLimitations.map((limitation,i)=><small key={i}>• {limitation}</small>)}
+      </div>}
+    </section>
     <section className="discovery-card discovery-register">
       <div className="discovery-card-head"><div><small>STEP 03</small><h3>Candidate register</h3></div><button type="button" className="discovery-refresh" onClick={refresh}>Refresh records</button></div>
       <div className="discovery-filter"><label>Filter candidates<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All categories</option><option value="asteroid">Asteroids</option><option value="comet">Comets</option><option value="meteor_event">Meteor events</option></select></label><span>{loading?"Loading…":visible.length+" records"}</span></div>
