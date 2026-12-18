@@ -294,6 +294,18 @@ export default function DiscoveryLab() {
           <b>Saved JPL catalogue comparison</b>
           {data.matches.filter(match=>match.candidate_id===image.candidate_id&&match.catalogue==="NASA/JPL SB Ident").map(match=><small key={match.id}>{match.matched_designation||"No known object returned"} · {match.match_status.replaceAll("_"," ")}{match.angular_separation_arcsec!=null?" · "+Number(match.angular_separation_arcsec).toFixed(1)+"″ from field centre":""} · queried {fmt(match.queried_at)}</small>)}
         </div>}
+        {astrometryResults[image.id]&&<div className="discovery-motion-results">
+          <b>FITS astrometry · {astrometryResults[image.id].sources.length} source(s) measured</b>
+          <small>{astrometryResults[image.id].width} × {astrometryResults[image.id].height}px · BITPIX {astrometryResults[image.id].bitpix} · background {astrometryResults[image.id].background.toFixed(2)} · noise σ {astrometryResults[image.id].noiseSigma.toFixed(2)}</small>
+          {astrometryResults[image.id].sources.slice(0,80).map(source=><article className="discovery-track" key={source.index}>
+            <div><b>Source {source.index} · RA {source.raDeg.toFixed(7)}° · Dec {source.decDeg.toFixed(7)}°</b>
+              <small>Pixel ({source.x.toFixed(2)}, {source.y.toFixed(2)}) · SNR≈{source.snr.toFixed(1)} · FWHM {source.fwhmPx.toFixed(2)} px</small>
+              <small>Centroid-only uncertainty ≈{source.uncertaintyArcsec.toFixed(3)}″ · {source.coordinateFrame} · scale {source.pixelScaleArcsec.toFixed(3)}″/px</small>
+            </div>
+            <button type="button" disabled={busy||!image.candidate_id} onClick={()=>saveAstrometricSource(image,source)}>Save as candidate observation</button>
+          </article>)}
+          <small>{astrometryResults[image.id].caveat}</small>
+        </div>}
         {crossmatchResults[image.id]&&<div className="discovery-motion-results">
           <b>JPL comparison · {crossmatchResults[image.id].asteroids.length} asteroid(s), {crossmatchResults[image.id].comets.length} comet(s)</b>
           <small>Exposure: {fmt(crossmatchResults[image.id].observationTime)} · Field radius: {crossmatchResults[image.id].fieldRadiusDeg}° · Two-pass identification</small>
