@@ -61,8 +61,9 @@ export default async function handler(req, res) {
 
       if (action === "observation") {
         const candidateId = String(body.candidateId || "");
+        const sessionId = body.sessionId ? String(body.sessionId) : null;
         const observedAt = isoDate(body.observedAt);
-        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || !observedAt) return res.status(400).json({ error: "Valid candidateId and observedAt are required" });
+        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || (sessionId && !/^[0-9a-f-]{36}$/i.test(sessionId)) || !observedAt) return res.status(400).json({ error: "Valid candidateId and observedAt are required" });
         const optionalNumber = (value) => value === "" || value === null || value === undefined ? null : Number(value);
         const ra = optionalNumber(body.raDeg), dec = optionalNumber(body.decDeg), uncertainty = optionalNumber(body.uncertaintyArcsec), magnitude = optionalNumber(body.magnitude);
         const coordinateFrame = ["ICRS","FK5","apparent","unspecified"].includes(body.coordinateFrame) ? body.coordinateFrame : "unspecified";
@@ -75,14 +76,14 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: "Check RA (0–360°), Dec (−90–90°), uncertainty and magnitude values" });
         }
         const row = await withUserTransaction(user.id, async (db) => {
-          const owned = await db.query("select id from discovery_candidates where id = $1::uuid and user_id = $2", [candidateId, user.id]);
+          const owned = await db.query("select id from discovery_candidates c where c.id = $1::uuid and c.user_id = $2 and ($3::uuid is null or exists (select 1 from discovery_sessions s where s.id = $3::uuid and s.user_id = $2))", [candidateId, user.id, sessionId]);
           if (!owned.rowCount) return null;
           const result = await db.query(
             `insert into discovery_observations
-             (user_id,candidate_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-             returning id,candidate_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes`,
-            [user.id,candidateId,observedAt,ra,dec,uncertainty,magnitude,String(body.band || "").slice(0,20)||null,coordinateFrame,equinox,
+             (user_id,candidate_id,session_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+             returning id,candidate_id,session_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes`,
+            [user.id,candidateId,sessionId,observedAt,ra,dec,uncertainty,magnitude,String(body.band || "").slice(0,20)||null,coordinateFrame,equinox,
              String(body.method || "manual").slice(0,60),String(body.sourceReference || "").slice(0,500)||null,String(body.notes || "").slice(0,2000)||null]
           );
           await db.query("update discovery_candidates set updated_at = now(), status = case when status = 'detected' then 'awaiting_review' else status end where id = $1::uuid and user_id = $2", [candidateId,user.id]);
