@@ -3,7 +3,8 @@
 **Audit date:** 2026-12-18  
 **Repository:** `mysticmoonshadowbloom-cell/Orbitalscope-Solar-Explorer`  
 **Audited ref:** `feature/auth-foundation`  
-**Audited commit:** `2ad4e2b05a27eabed0452ffaa1d9051bf6007554`  
+**Audited ref:** `feature/auth-foundation`  
+**Latest implementation commits:** `526035c`, `e104d69`  
 **Scope:** Read-only code inspection. No production resources modified.
 
 ## Status definitions
@@ -19,13 +20,14 @@
 | Responsive React/Vite application shell | Partial | React/Vite and responsive CSS exist; Android device testing not evidenced. |
 | Interactive 3D Solar System | Partial | Three.js scene, selectable bodies, drag rotation, zoom and pause/resume exist. Current body list and positions are illustrative, not a complete accurate ephemeris model. |
 | Sun and eight planets | Partial | Sun and eight planets are included in the 3D scene; relative scale/orbits are not physically scaled. |
+| Dwarf planets | Partial | Pluto, Ceres, Eris, Haumea and Makemake now appear in the illustrative object catalogue; ephemeris-backed positions and verified full fact sheets remain pending. |
 | Dwarf planets | Partial | Ceres is included; Pluto, Eris, Haumea and Makemake are not in the current scene. |
 | Planet detail panels | Partial | Basic description, approximate distance, speed and period exist; requested physical facts/moons/atmosphere/composition are incomplete. |
 | Live orbital positions / JPL Horizons | Not started | No Horizons data integration found; 3D positions are generated locally for illustration. |
-| Asteroid / NEO tracker | Partial | UI creates an external JPL CAD JSON link with date and distance filters. No in-app results table, detail view or server-side feed. |
+| Asteroid / NEO tracker | Partial | NASA NeoWs server proxy and in-app close-approach list added, with date-window and NASA hazard-flag filters, source links and private watchlist save action. Preview end-to-end feed test and orbit/uncertainty visualization remain pending. |
 | Potentially hazardous asteroid classification | Not started | No authoritative classification workflow or data model found. |
 | Asteroid orbit visualization and uncertainty | Not started | No live orbital elements/uncertainty integration. |
-| Comet tracker | Not started | A Halley illustrative marker exists; no live comet catalogue or orbital data. |
+| Comet tracker | Partial | JPL Small-Body Database source link and explicit limitation panel added; no in-app live comet catalogue or orbital data yet. |
 | Meteor shower calendar | Partial | Static recurring shower windows exist; no year-specific ephemerides or live radiant/visibility calculation. |
 | Meteoroid taxonomy / parent bodies | Not started | No structured stream taxonomy found. |
 | Fireball map | Not started | No map or fireball record integration found. |
@@ -38,17 +40,24 @@
 | NASA Exoplanet Archive | Needs testing | Server route and table UI exist; earlier preview API smoke test returned HTTP 200. |
 | NASA Image and Video Library | Needs testing | Server route, search form and result cards exist; earlier preview API smoke test returned HTTP 200. |
 | NASA DONKI space-weather notifications | Needs testing | Server route and UI exist; earlier preview API smoke test returned HTTP 200. Records are published notifications, not predictive alerts. |
-| JPL / MPC / ESA integrations | Not started | Source links/plans only; no implemented data adapters for these providers found. |
+| JPL / MPC / ESA integrations | Partial | JPL source links are present; compliant in-app Horizons/MPC/ESA data adapters are not implemented. |
 | English + Tamil technical terms | Partial | Some Tamil labels exist in the current 3D detail panel; no complete bilingual glossary/explanation system. |
 | Signup / login / logout | Needs testing | Better Auth integration and AuthGate UI exist; successful end-to-end account creation and sign-in are not confirmed. |
 | Forgot / reset password | Needs testing | UI and server email callback exist; successful email delivery and reset flow are not confirmed. |
-| User preferences API | Partial | Authenticated GET/PUT endpoint exists; settings UI and end-to-end tests are not evidenced. |
-| Saved objects API | Partial | Authenticated GET/POST/DELETE endpoint exists; watchlist UI and end-to-end tests are not evidenced. |
-| Event alerts API | Partial | Authenticated GET/POST/DELETE persistence endpoint exists; scheduler and actual notification delivery are not implemented. |
-| 24-hour advance notifications | Not started | No event scheduler or tested delivery channel. |
+| User preferences API | Partial | Authenticated GET/PUT endpoint now has a private workspace settings UI; end-to-end persistence test remains pending. |
+| Saved objects API | Partial | Authenticated GET/POST/DELETE endpoint now connects to the Live Tracking save action and private watchlist UI; cross-user and end-to-end tests remain pending. |
+| Event alerts API | Partial | Private workspace can create/list/delete reminder preference records, including 24-hour lead time. Scheduler and actual email/push delivery are not implemented. |
+| 24-hour advance notifications | Not started | UI and preference persistence support a 24-hour lead time; no event scheduler or tested delivery channel exists. |
 | Private user-data isolation | Needs testing | Preview DB migration, RLS policies and user-scoped API transaction helper exist; cross-user access tests remain required. |
 | Accessibility and mobile performance | Needs testing | Responsive CSS exists; no formal accessibility, low-end Android or WebGL fallback test evidence. |
 | Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
+
+## New implementation in this audit cycle
+- Added `api/nasa/neo-feed.js`, a server-side NASA NeoWs feed proxy with a maximum seven-day query window, bounded output fields, cache headers and server-only API key handling (falls back to NASA DEMO_KEY).
+- Added `src/LiveTracking.jsx` and `src/live-tracking.css`: in-app asteroid close-approach list, hazard-flag filter, key measurements, source links and authenticated watchlist save.
+- Added Pluto, Eris, Haumea and Makemake to the existing illustrative Solar System object catalogue. Their displayed values remain labelled reference approximations, not live ephemerides.
+- Added `src/Workspace.jsx` and `src/workspace.css`: saved-object list, reminder preference records and display preference editor connected to existing authenticated APIs.
+- Added navigation entries for Live Tracking and My Workspace.
 
 ## Verified repository facts
 - Frontend: React, Vite and Three.js.
@@ -62,7 +71,7 @@
 ## Highest-priority implementation backlog
 
 ### P0 — Establish reliable scientific data foundation
-1. Create normalized astronomy data contracts for object identity, source, retrievedAt, epoch, coordinate frame, units and uncertainty.
+1. Create normalized astronomy data contracts for object identity, source, retrievedAt, epoch, coordinate frame, units and uncertainty. (The first NeoWs adapter is now implemented.)
 2. Review provider terms and choose supported access methods for JPL Horizons, CNEOS, MPC and ESA NEOCC.
 3. Add provider adapters with caching, validation, rate-limit handling and explicit stale/error states.
 4. Keep illustrative mode separate from data-backed mode.
@@ -70,7 +79,7 @@
 ### P1 — Complete Solar System and small-body modules
 1. Add missing dwarf planets and complete planet fact sheets.
 2. Replace fabricated/illustrative object positions in data-backed mode with timestamped ephemerides.
-3. Implement in-app asteroid/NEO search and detail presentation using a provider-approved data source.
+3. Extend the new in-app NeoWs asteroid list with search, detail route, orbital elements and uncertainty visualization.
 4. Build a real comet catalogue and orbit details.
 
 ### P2 — Global observation and event system
@@ -82,7 +91,7 @@
 ### P3 — Personal workspace and alerts
 1. Connect saved-object APIs to a watchlist UI.
 2. Connect preferences APIs to settings UI.
-3. Connect alerts API to saved-event UI.
+3. Connect alerts API to saved-event UI. (Reminder preference UI is now implemented.)
 4. Implement a scheduler and tested notification delivery before claiming 24-hour alerts.
 
 ### P4 — Release quality
