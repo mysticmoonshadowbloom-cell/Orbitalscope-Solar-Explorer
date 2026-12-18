@@ -265,7 +265,8 @@ export default async function handler(req, res) {
           const h=Math.floor(total),m=Math.floor((total-h)*60),sec=((total-h)*60-m)*60;
           return sign+String(h).padStart(2,"0")+"-"+String(m).padStart(2,"0")+"-"+sec.toFixed(2).padStart(5,"0");
         };
-        const obsTime=observedAt.toISOString().replace("T","_").replace(/\.\d{3}Z$/,"");
+        const jplPredictionTime=new Date(Math.round(observedAt.getTime()/1000)*1000);
+        const obsTime=jplPredictionTime.toISOString().replace("T","_").replace(/\.\d{3}Z$/,"");
         const searchHalfWidthDeg=0.05;
         const raHalfWidth=Math.min(180,searchHalfWidthDeg/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),1e-6));
         const paramsFor=kind=>{
@@ -307,12 +308,13 @@ export default async function handler(req, res) {
         const result={
           observationId,provider:"NASA/JPL Small-Body Identification API",apiVersion:"1.1",
           queriedAt:new Date().toISOString(),observationTime:observedAt.toISOString(),
+          jplPredictionTimeUtc:jplPredictionTime.toISOString(),timestampRoundingOffsetMs:jplPredictionTime.getTime()-observedAt.getTime(),
           measuredPosition:{raDeg:ra,decDeg:dec,coordinateFrame:observation.coordinate_frame,centroidUncertaintyArcsec:observation.positional_uncertainty_arcsec},
           observer:{latitude,longitude,altitudeM},magnitudeLimit,searchHalfWidthDeg,
           provisionalToleranceArcsec:ranked.toleranceArcsec,
           asteroids:nearby.filter(x=>x.kind==="asteroid"),comets:nearby.filter(x=>x.kind==="comet"),
           method:"two-pass high-fidelity JPL SB Ident prediction queried around the individual measured ICRS target coordinate and exact observation time",
-          caveat:"Possible matches are screening candidates only. The tolerance includes a 5-arcsecond minimum or 3× the supplied centroid-only uncertainty (capped at 60 arcseconds); it does not include WCS residuals, reference-catalogue errors, optical distortion, timing error or other systematics. No object is automatically confirmed."
+          caveat:"Possible matches are screening candidates only. JPL SB Ident accepts whole-second UTC time, so the stored exposure timestamp is rounded to the nearest second for prediction. The tolerance includes a 5-arcsecond minimum or 3× the supplied centroid-only uncertainty (capped at 60 arcseconds); it does not include WCS residuals, reference-catalogue errors, optical distortion, exposure timing uncertainty or other systematics. No object is automatically confirmed."
         };
         await withUserTransaction(user.id,async db=>{
           await db.query("delete from discovery_matches where observation_id=$1::uuid and user_id=$2 and catalogue='NASA/JPL SB Ident target' ",[observationId,user.id]);
