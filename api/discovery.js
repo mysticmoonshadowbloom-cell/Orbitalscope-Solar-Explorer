@@ -198,7 +198,7 @@ export default async function handler(req, res) {
         if(declared>2*1024*1024)return res.status(413).json({error:"Astrometry.net WCS header exceeds the 2 MB safety limit."});
         const bytes=new Uint8Array(await response.arrayBuffer());
         if(bytes.byteLength>2*1024*1024)return res.status(413).json({error:"Astrometry.net WCS header exceeds the 2 MB safety limit."});
-        const parsed=parseFitsHeader(bytes,{headerOnly:true,maxHeaderBytes:131072});
+        const parsed=parseFitsHeader(bytes,{headerOnly:true,maxHeaderBytes:131072,includeCards:true});
         const cards=parsed.cards||{};
         const matrix=validateTANWcs(cards);
         const header={...cards,_validation:{projection:"TAN/TAN-SIP",pixelScaleArcsec:matrix.pixelScaleArcsec,validatedAt:new Date().toISOString(),provider:"Astrometry.net WCS FITS"}};
