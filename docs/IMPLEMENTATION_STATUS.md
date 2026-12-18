@@ -266,3 +266,6 @@
 
 
 - Optimized Astrometry.net submission to send a 15-minute signed GET URL for the private image rather than proxying the full binary through a Vercel function. The signed URL is passed only to Astrometry.net's URL-upload API; object-storage credentials remain server-side.
+
+
+- Changed browser evidence transfer from signed PUT to signed POST policy. The policy binds the content type and caps the uploaded object length at the declared file size, preventing a client from using an upload URL to exceed the 100 MB application limit.
