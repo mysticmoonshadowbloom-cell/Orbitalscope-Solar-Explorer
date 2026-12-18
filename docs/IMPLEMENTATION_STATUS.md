@@ -131,3 +131,12 @@
 - Do not modify production database, production environment or production deployment.
 - Do not merge or publish publicly without explicit owner approval.
 - Do not describe partial prototypes or external links as completed live features.
+
+
+## Compare Worlds module — 2026-12-18
+- Added `src/PlanetComparison.jsx` and responsive styles in `src/planet-comparison.css`; integrated as a separate Compare Worlds navigation view.
+- Supports planet-to-planet and dwarf-planet-to-dwarf-planet comparisons across diameter, mass (Earth-mass units), surface gravity, mean solar distance (AU), and orbital period (Earth days).
+- Includes two selectable worlds, a side-by-side data table, per-metric relative bars, and English/Tamil parameter labels.
+- Missing values remain unavailable rather than being fabricated. Makemake mass/gravity and Haumea gravity are intentionally omitted. Haumea and Makemake orbital periods are approximate conversions from rounded year values.
+- Source references: JPL Planetary Physical Parameters and NASA NSSDC Planetary Fact Sheet. Gas-giant gravity is explicitly caveated as a reference atmospheric pressure-level measurement.
+- Code is committed to `feature/auth-foundation`. Build, browser interaction, data audit and Preview deployment remain unverified.
