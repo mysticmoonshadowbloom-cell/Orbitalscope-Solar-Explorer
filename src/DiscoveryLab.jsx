@@ -287,6 +287,7 @@ export default function DiscoveryLab() {
           {image.upload_status==="validated"&&<button type="button" disabled={busy||!data.plateSolveConfigured||image.plate_solve_status!=="not_requested"} onClick={()=>solveImage(image)}>Plate solve</button>}
           {["queued","solving"].includes(image.plate_solve_status)&&<button type="button" disabled={busy} onClick={()=>refreshPlateSolve(image)}>Check solve</button>}
           {image.upload_status==="validated"&&image.plate_solve_status==="solved"&&<button type="button" disabled={crossmatchBusy===image.id||!image.candidate_id||!crossmatchSite.latitude||!crossmatchSite.longitude} onClick={()=>crossmatchImage(image)}>{crossmatchBusy===image.id?"Checking JPL…":"Check known asteroids / comets"}</button>}
+          {image.upload_status==="validated"&&image.plate_solve_status==="solved"&&<button type="button" disabled={astrometryBusy===image.id||!image.candidate_id||image.image_format!=="fits"||!image.captured_at} onClick={()=>measureFitsSources(image)}>{astrometryBusy===image.id?"Extracting sources…":"Measure FITS sources → RA/Dec"}</button>}
           <span>{image.plate_solve_status?.replaceAll("_"," ")}</span>
         </div>
         {data.matches.filter(match=>match.candidate_id===image.candidate_id&&match.catalogue==="NASA/JPL SB Ident").length>0&&<div className="discovery-motion-results">
