@@ -140,3 +140,13 @@
 - Missing values remain unavailable rather than being fabricated. Makemake mass/gravity and Haumea gravity are intentionally omitted. Haumea and Makemake orbital periods are approximate conversions from rounded year values.
 - Source references: JPL Planetary Physical Parameters and NASA NSSDC Planetary Fact Sheet. Gas-giant gravity is explicitly caveated as a reference atmospheric pressure-level measurement.
 - Code is committed to `feature/auth-foundation`. Build, browser interaction, data audit and Preview deployment remain unverified.
+
+
+## JPL Horizons-backed 3D planetary positions — 2026-12-18
+- Added `src/LiveSolarSystem.jsx` and `src/live-solar-system.css`.
+- Added a separate **Live 3D Positions** navigation view. It requests synchronized heliocentric vectors for Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune and Pluto through the existing server-side JPL Horizons adapter.
+- Parses the first JPL vector epoch and refuses to mix records when the returned Julian dates differ.
+- Renders actual JPL Cartesian positions in Ecliptic J2000, preserving the heliocentric AU coordinates in a selectable 3D scene and numeric vector table.
+- Displays position (AU), velocity (AU/day), common epoch, reference frame and retrieval time. Planet mesh sizes are enlarged for legibility; position distances remain linearly scaled and the view is explicitly not a ground-observer sky-visibility calculation.
+- Includes mobile-responsive layout, low-power WebGL settings, refresh control and a numeric-table fallback when WebGL is unavailable.
+- Code is committed to `feature/auth-foundation`; Vercel Preview build, live nine-body query, Android interaction and scientific display checks remain pending. Production remains untouched.
