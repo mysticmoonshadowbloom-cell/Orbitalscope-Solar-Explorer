@@ -267,7 +267,7 @@ export default async function handler(req, res) {
         };
         const obsTime=observedAt.toISOString().replace("T","_").replace(/\.\d{3}Z$/,"");
         const searchHalfWidthDeg=0.05;
-        const raHalfWidth=Math.min(10,searchHalfWidthDeg/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),0.1));
+        const raHalfWidth=Math.min(180,searchHalfWidthDeg/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),1e-6));
         const paramsFor=kind=>{
           const q=new URLSearchParams({
             "sb-kind":kind,lat:String(latitude),lon:String(longitude),alt:String(altitudeM/1000),
