@@ -171,3 +171,14 @@
 - Nine simultaneous Horizons requests caused intermittent upstream HTTP 502 responses. The current branch implementation limits the client to three concurrent body queries; the batched nine-body test passed.
 - Latest source refinements are committed on `feature/auth-foundation` after the READY deployment. Vercel rejected a new deployment API request with `api-deployments-free-per-day` (retry after 24 hours); no CLI deployment fallback was available in the connected environment. Therefore, the latest concurrency and event-label refinements are committed but not yet deployed to Preview.
 - No production deployment, production schema change, or persistent location storage was performed.
+
+
+## Interactive 3D Small Bodies Explorer
+- Added `src/SmallBodies3D.jsx` and `src/small-bodies-3d.css`, integrated as the `3D Small Bodies` navigation view.
+- Three.js scene supports pointer drag rotation, wheel zoom, zoom controls, reset view and pause/resume animation.
+- Asteroid mode includes a schematic main-belt particle field and selectable Ceres, Vesta, Eros, Bennu and Apophis reference cards.
+- Comet mode reads the existing JPL SBDB comet catalogue endpoint and renders a simplified elliptical orbit, nucleus and tail.
+- Meteor-shower mode includes Perseids, Geminids, Leonids, Quadrantids, Eta Aquariids, Orionids and Lyrids with parent-body and radiant references.
+- Meteoroid mode shows an educational particle-stream simulation and explains meteoroid / meteor / meteorite terminology.
+- Scientific limitations: 3D paths, particle positions and motion are illustrative, not live propagated ephemerides or a forecast of observed meteor rates. Catalogue elements are not instantaneous positions; unknown physical values remain unavailable.
+- Deployment status: source committed to `feature/auth-foundation`; Vercel Preview deployment attempt was blocked by the team's `api-deployments-free-per-day` limit. Production remains untouched.
