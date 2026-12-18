@@ -15,6 +15,9 @@ create index if not exists orbit_event_alerts_owner_idx on orbit_event_alerts(ow
 alter table orbit_user_preferences enable row level security;
 alter table orbit_saved_objects enable row level security;
 alter table orbit_event_alerts enable row level security;
+alter table orbit_user_preferences force row level security;
+alter table orbit_saved_objects force row level security;
+alter table orbit_event_alerts force row level security;
 drop policy if exists orbit_preferences_owner on orbit_user_preferences;
 create policy orbit_preferences_owner on orbit_user_preferences using (user_id = current_setting('app.user_id', true)) with check (user_id = current_setting('app.user_id', true));
 drop policy if exists orbit_saved_objects_owner on orbit_saved_objects;
