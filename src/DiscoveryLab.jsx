@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
+import DiscoveryImageIntake from "./DiscoveryImageIntake.jsx";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -13,7 +14,7 @@ async function request(url, options = {}) {
   return data;
 }
 export default function DiscoveryLab() {
-  const [data,setData] = useState({ candidates: [], sessions: [], observations: [] });
+  const [data,setData] = useState({ candidates: [], sessions: [], observations: [], images: [] });
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -111,6 +112,7 @@ export default function DiscoveryLab() {
       <div className="discovery-two"><label>Elevation (metres)<input type="number" step="any" value={session.elevationM} onChange={e=>setSession({...session,elevationM:e.target.value})}/></label><label>Camera<input value={session.camera} onChange={e=>setSession({...session,camera:e.target.value})} placeholder="Camera model / sensor"/></label></div>
       <button disabled={busy}>{busy?"Saving…":"Save observing session"}</button>
     </form>
+    <DiscoveryImageIntake candidates={data.candidates} />
     <section className="discovery-card discovery-register">
       <div className="discovery-card-head"><div><small>STEP 03</small><h3>Candidate register</h3></div><button type="button" className="discovery-refresh" onClick={refresh}>Refresh records</button></div>
       <div className="discovery-filter"><label>Filter candidates<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All categories</option><option value="asteroid">Asteroids</option><option value="comet">Comets</option><option value="meteor_event">Meteor events</option></select></label><span>{loading?"Loading…":visible.length+" records"}</span></div>
