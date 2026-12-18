@@ -310,42 +310,6 @@ export default async function handler(req, res) {
         if (!result) return res.status(404).json({ error: "Candidate not found in your private workspace" });
         return res.status(201).json({ review: result, candidateStatus });
       }
-      if (action === "image_metadata") {
-        const candidateId = String(body.candidateId || "");
-        const fileName = String(body.fileName || "").trim().slice(0, 255);
-        const mediaType = String(body.mediaType || "application/octet-stream").slice(0, 120);
-        const byteSize = Number(body.byteSize);
-        const sha256 = String(body.sha256 || "").toLowerCase();
-        const capturedAt = body.capturedAt ? isoDate(body.capturedAt) : null;
-        const metadata = body.metadata && typeof body.metadata === "object" ? body.metadata : {};
-        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || !fileName || !Number.isSafeInteger(byteSize) || byteSize <= 0 || byteSize > 104857600) {
-          return res.status(400).json({ error: "Valid candidateId, fileName and file size up to 100 MB are required" });
-        }
-        if (sha256 && !/^[a-f0-9]{64}$/.test(sha256)) return res.status(400).json({ error: "sha256 must be a 64-character hexadecimal digest" });
-        if (body.capturedAt && !capturedAt) return res.status(400).json({ error: "capturedAt must be a valid date" });
-        const safeMetadata = JSON.stringify(metadata);
-        if (safeMetadata.length > 12000) return res.status(400).json({ error: "Image metadata exceeds the 12 KB limit" });
-        const row = await withUserTransaction(user.id, async (db) => {
-          const owned = await db.query("select id from discovery_candidates where id = $1::uuid and user_id = $2", [candidateId, user.id]);
-          if (!owned.rowCount) return null;
-          const ext = fileName.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || "";
-          const imageFormat = ext === "fits" || ext === "fit" || ext === "fts" ? "fits" :
-            ext === "png" ? "png" : ext === "jpg" || ext === "jpeg" ? "jpeg" : ext === "webp" ? "webp" : null;
-          if (!imageFormat) throw new Error("Unsupported discovery image format");
-          const fitsValid = imageFormat === "fits" ? metadata.naxis !== undefined && metadata.bitpix !== undefined : null;
-          const result = await db.query(
-            `insert into discovery_images
-             (user_id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,image_format,fits_valid,fits_header,upload_status)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,'pending')
-             returning id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,image_format,fits_valid,fits_header,upload_status,plate_solve_status,created_at`,
-            [user.id,candidateId,fileName,mediaType,byteSize,sha256 || null,capturedAt,imageFormat,fitsValid,safeMetadata]
-          );
-          return result.rows[0];
-        });
-        if (!row) return res.status(404).json({ error: "Candidate not found in your private workspace" });
-        return res.status(201).json({ image: row, metadataOnly: true });
-      }
-
       return res.status(400).json({ error: "Unknown discovery action" });
     }
 
