@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
 import { detectMovingSources } from "./discovery-science.js";
 import { decodeFitsImage, extractCentroids, pixelToSky } from "../lib/discovery-astrometry.js";
+import { buildAdesReviewPsv } from "./discovery-ades.js";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -164,6 +165,14 @@ export default function DiscoveryLab() {
     finally {setBusy(false);}
   }
 
+  function exportAdesDraft() {
+    try {
+      const content=buildAdesReviewPsv(data.observations,data.candidates,adesStationCode,adesCatalogue);
+      const url=URL.createObjectURL(new Blob([content],{type:"text/plain;charset=utf-8"}));
+      const a=document.createElement("a");a.href=url;a.download="orbitscope-ades-review-draft.psv";a.click();URL.revokeObjectURL(url);
+      setNotice("ADES PSV review draft generated. It has not been validated or submitted to the MPC.");
+    } catch(err) {setError(err.message);}
+  }
   async function crossmatchImage(image) {
     setCrossmatchBusy(image.id);setError("");setNotice("");
     try {
@@ -339,6 +348,12 @@ export default function DiscoveryLab() {
     </section>
     <section className="discovery-card discovery-register">
       <div className="discovery-card-head"><div><small>EVIDENCE LOG</small><h3>Recent measurements</h3></div></div>
+      <div className="discovery-two">
+        <label>MPC observatory code (enter only an assigned code)<input value={adesStationCode} maxLength={3} onChange={e=>setAdesStationCode(e.target.value.toUpperCase())} placeholder="Assigned 3-character code"/></label>
+        <label>Astrometric reference catalogue<input value={adesCatalogue} maxLength={30} onChange={e=>setAdesCatalogue(e.target.value)} placeholder="Verified catalogue name"/></label>
+      </div>
+      <button type="button" disabled={!data.observations.some(o=>o.ra_deg!=null&&o.dec_deg!=null)} onClick={exportAdesDraft}>Export ADES PSV review draft</button>
+      <small className="discovery-muted">Draft only. Do not invent an observatory code or catalogue. MPC schema validation and scientific review are required before submission.</small>
       {data.observations.slice(0,30).map(o=><article className="discovery-measurement" key={o.id}><b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b><span>{fmt(o.observed_at)}</span><span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(6)+"°, "+o.dec_deg.toFixed(6)+"°"}</span><span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec"}</span><span>{o.coordinate_frame||"unspecified"} · {o.equinox||"equinox not recorded"}</span></article>)}
       {data.observations.length===0&&<p className="discovery-muted">Measurements will appear here after the first observation is saved.</p>}
     </section>
