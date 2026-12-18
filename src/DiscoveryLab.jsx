@@ -63,7 +63,10 @@ export default function DiscoveryLab() {
         action:"prepare-image-upload",fileName:evidenceFile.name,mediaType,byteSize:evidenceFile.size,sha256,
         candidateId:evidenceCandidate||null,capturedAt:evidenceCapturedAt?new Date(evidenceCapturedAt).toISOString():null
       })});
-      const transfer=await fetch(prepared.upload.url,{method:prepared.upload.method,headers:prepared.upload.headers,body:evidenceFile});
+      const uploadForm=new FormData();
+      Object.entries(prepared.upload.fields||{}).forEach(([key,value])=>uploadForm.append(key,value));
+      uploadForm.append("file",evidenceFile);
+      const transfer=await fetch(prepared.upload.url,{method:prepared.upload.method,body:uploadForm});
       if(!transfer.ok) throw new Error("Private object-storage upload failed ("+transfer.status+"). Retry the upload.");
       const confirmed=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"confirm-image-upload",imageId:prepared.image.id})});
       setNotice("Evidence uploaded and validated privately: "+confirmed.image.file_name);
