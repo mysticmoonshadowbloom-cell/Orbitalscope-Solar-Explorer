@@ -91,7 +91,7 @@ async function smallBodyVectors(req,res){
   const spkid=String(req.query?.spkid||"").trim();
   if(!/^\\d{6,10}$/.test(spkid))return json(res,400,{error:"A valid JPL small-body SPK ID is required."});
   const start=new Date();
-  start.setUTCMinutes(0,0,0);
+  start.setUTCSeconds(0,0);
   const stop=new Date(start.getTime()+24*3600000);
   const stamp=d=>d.toISOString().slice(0,16).replace("T"," ");
   const u=new URL("https://ssd.jpl.nasa.gov/api/horizons.api");
