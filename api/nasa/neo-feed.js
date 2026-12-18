@@ -1,4 +1,4 @@
-import { withAstronomyContract } from "../lib/astronomy-contract.js";
+import { withAstronomyContract } from "../../lib/astronomy-contract.js";
 const NASA_API = "https://api.nasa.gov/neo/rest/v1/feed";
 function isoDate(date) { return date.toISOString().slice(0, 10); }
 export default async function handler(req, res) {
