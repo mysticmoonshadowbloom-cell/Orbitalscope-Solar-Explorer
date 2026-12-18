@@ -30,6 +30,14 @@
     {
       "source": "/api/jpl/ephemeris",
       "destination": "/api/data?resource=ephemeris"
+    },
+    {
+      "source": "/api/sky",
+      "destination": "/api/data?resource=sky"
+    },
+    {
+      "source": "/api/sky-calendar",
+      "destination": "/api/data?resource=calendar"
     }
   ]
 }
