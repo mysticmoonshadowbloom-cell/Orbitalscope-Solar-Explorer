@@ -33,3 +33,46 @@ export function angularTrackMetrics(observations){
   }
   return {observationCount:rows.length,pairs,baselineSeconds:rows.length>1?(Date.parse(rows.at(-1).observed_at)-Date.parse(rows[0].observed_at))/1000:0};
 }
+
+export function fitLinearApparentMotion(observations){
+  const rows=(observations||[])
+    .filter(o=>o.ra_deg!=null&&o.dec_deg!=null&&Number.isFinite(Number(o.ra_deg))&&Number.isFinite(Number(o.dec_deg))&&Number.isFinite(Date.parse(o.observed_at)))
+    .slice().sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at));
+  if(rows.length<3)return {status:"insufficient_observations",count:rows.length,required:3};
+  const reference=rows[0],ra0=rad(Number(reference.ra_deg)),dec0=rad(Number(reference.dec_deg));
+  const t0=Date.parse(reference.observed_at);
+  const points=rows.map(o=>{
+    const ra=rad(Number(o.ra_deg)),dec=rad(Number(o.dec_deg));
+    const dra=((ra-ra0+Math.PI*3)%(2*Math.PI))-Math.PI;
+    const x=deg(dra*Math.cos(dec0))*3600;
+    const y=deg(dec-dec0)*3600;
+    const t=(Date.parse(o.observed_at)-t0)/60000;
+    const uncertainty=o.positional_uncertainty_arcsec==null?null:Number(o.positional_uncertainty_arcsec);
+    return {x,y,t,weight:uncertainty!=null&&Number.isFinite(uncertainty)&&uncertainty>0?1/(uncertainty*uncertainty):1};
+  });
+  const fitAxis=key=>{
+    const sw=points.reduce((s,p)=>s+p.weight,0);
+    const st=points.reduce((s,p)=>s+p.weight*p.t,0);
+    const sy=points.reduce((s,p)=>s+p.weight*p[key],0);
+    const stt=points.reduce((s,p)=>s+p.weight*p.t*p.t,0);
+    const sty=points.reduce((s,p)=>s+p.weight*p.t*p[key],0);
+    const den=sw*stt-st*st;
+    if(Math.abs(den)<1e-12)throw new Error("Observation times do not provide a usable time baseline.");
+    const slope=(sw*sty-st*sy)/den;
+    const intercept=(sy-slope*st)/sw;
+    return {slope,intercept};
+  };
+  const fx=fitAxis("x"),fy=fitAxis("y");
+  const residuals=points.map(p=>Math.hypot(p.x-(fx.intercept+fx.slope*p.t),p.y-(fy.intercept+fy.slope*p.t)));
+  const rmsArcsec=Math.sqrt(residuals.reduce((sum,v)=>sum+v*v,0)/residuals.length);
+  const rate=Math.hypot(fx.slope,fy.slope);
+  const positionAngleDeg=(Math.atan2(fx.slope,fy.slope)*180/Math.PI+360)%360;
+  return {
+    status:"preliminary_linear_fit",count:rows.length,
+    baselineMinutes:points[points.length-1].t,
+    eastRateArcsecPerMinute:fx.slope,northRateArcsecPerMinute:fy.slope,
+    angularRateArcsecPerMinute:rate,positionAngleDeg,rmsResidualArcsec:rmsArcsec,
+    residualsArcsec:residuals,
+    caveat:"Weighted linear tangent-plane fit only. It is not a Keplerian orbit, does not model parallax, topocentric observer motion, light time, gravitational perturbations or acceleration, and is not suitable for MPC submission."
+  };
+}
