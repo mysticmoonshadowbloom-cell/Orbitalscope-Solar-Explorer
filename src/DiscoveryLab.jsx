@@ -337,6 +337,13 @@ export default function DiscoveryLab() {
           {data.matches.filter(match=>match.candidate_id===image.candidate_id&&match.catalogue==="NASA/JPL SB Ident").map(match=><small key={match.id}>{match.matched_designation||"No known object returned"} · {match.match_status.replaceAll("_"," ")}{match.angular_separation_arcsec!=null?" · "+Number(match.angular_separation_arcsec).toFixed(1)+"″ from field centre":""} · queried {fmt(match.queried_at)}</small>)}
         </div>}
         {astrometryResults[image.id]&&<div className="discovery-motion-results">
+          <label>Observing session for this exposure
+            <select value={astrometrySessions[image.id]||""} onChange={e=>setAstrometrySessions(old=>({...old,[image.id]:e.target.value}))}>
+              <option value="">Select the actual observing session</option>
+              {data.sessions.map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null?"site coordinates missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)}</option>)}
+            </select>
+          </label>
+          {!data.sessions.length&&<small>Create an observing session with the actual telescope site coordinates before saving a target measurement.</small>}
           <b>FITS astrometry · {astrometryResults[image.id].sources.length} source(s) measured</b>
           <small>{astrometryResults[image.id].width} × {astrometryResults[image.id].height}px · BITPIX {astrometryResults[image.id].bitpix} · background {astrometryResults[image.id].background.toFixed(2)} · noise σ {astrometryResults[image.id].noiseSigma.toFixed(2)}</small>
           {astrometryResults[image.id].sources.slice(0,80).map(source=><article className="discovery-track" key={source.index}>
@@ -344,7 +351,7 @@ export default function DiscoveryLab() {
               <small>Pixel ({source.x.toFixed(2)}, {source.y.toFixed(2)}) · SNR≈{source.snr.toFixed(1)} · FWHM {source.fwhmPx.toFixed(2)} px</small>
               <small>Centroid-only uncertainty ≈{source.uncertaintyArcsec.toFixed(3)}″ · {source.coordinateFrame} · scale {source.pixelScaleArcsec.toFixed(3)}″/px</small>
             </div>
-            <button type="button" disabled={busy||!image.candidate_id} onClick={()=>saveAstrometricSource(image,source)}>Save as candidate observation</button>
+            <button type="button" disabled={busy||!image.candidate_id} onClick={()=>saveAstrometricSource(image,source,astrometrySessions[image.id])} disabled={busy||!astrometrySessions[image.id]||!image.candidate_id}>Save as candidate observation</button>
           </article>)}
           <img className="discovery-astrometry-preview" src={astrometryResults[image.id].previewUrl} alt="FITS source detection overlay with numbered centroids"/>
           <small>{astrometryResults[image.id].caveat}</small>
