@@ -18,7 +18,8 @@ const SHOWERS=[
  {id:"orionids",name:"Orionids",peak:"21–22 October",parent:"Comet 1P/Halley",radiant:"Orion",rate:"Usually around 20/hour under ideal conditions",color:"#ffad91",direction:[-.25,.7,-.72]},
  {id:"lyrids",name:"Lyrids",peak:"21–22 April",parent:"Comet C/1861 G1 Thatcher",radiant:"Lyra",rate:"Usually around 18/hour under ideal conditions",color:"#d7a8ff",direction:[.72,.56,.22]}
 ];
-const fmt=(x,n=2)=>x!==null&&x!==undefined&&x!==""&&Number.isFinite(Number(x))?Number(x).toFixed(n):"Not available";\nconst numOrNull=value=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
+const fmt=(x,n=2)=>x!==null&&x!==undefined&&x!==""&&Number.isFinite(Number(x))?Number(x).toFixed(n):"Not available";
+const numOrNull=value=>value===null||value===undefined||value===""?null:(Number.isFinite(Number(value))?Number(value):null);
 
 function Scene3D({mode,selected,playing,vectorRows,onError}){
  const host=useRef(null),control=useRef(null);
