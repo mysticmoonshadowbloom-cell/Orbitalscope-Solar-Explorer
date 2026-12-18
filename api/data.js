@@ -89,7 +89,7 @@ async function sky(req,res){
 
 async function smallBodyVectors(req,res){
   const spkid=String(req.query?.spkid||"").trim();
-  if(!/^\\d{6,10}$/.test(spkid))return json(res,400,{error:"A valid JPL small-body SPK ID is required."});
+  if(!/^\d{6,10}$/.test(spkid))return json(res,400,{error:"A valid JPL small-body SPK ID is required."});
   const start=new Date();
   start.setUTCSeconds(0,0);
   const stop=new Date(start.getTime()+24*3600000);
@@ -105,8 +105,8 @@ async function smallBodyVectors(req,res){
   const marker=String.fromCharCode(36,36);
   const block=result.split(marker+"SOE")[1]?.split(marker+"EOE")[0];
   if(!block)throw new Error("JPL Horizons returned no vector rows for this object.");
-  const rows=block.split(/\\r?\\n/).map(line=>{
-    const m=line.match(/^\\s*([0-9.]+)\\s*=\\s*(.+?),\\s*([-+0-9.Ee]+),\\s*([-+0-9.Ee]+),\\s*([-+0-9.Ee]+),\\s*([-+0-9.Ee]+),\\s*([-+0-9.Ee]+),\\s*([-+0-9.Ee]+)/);
+  const rows=block.split(/\r?\n/).map(line=>{
+    const m=line.match(/^\s*([0-9.]+)\s*=\s*(.+?),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+)/);
     if(!m)return null;
     return {jdTdb:Number(m[1]),dateTdb:m[2].trim(),xAU:Number(m[3]),yAU:Number(m[4]),zAU:Number(m[5]),vxAUPerDay:Number(m[6]),vyAUPerDay:Number(m[7]),vzAUPerDay:Number(m[8])};
   }).filter(row=>row&&[row.jdTdb,row.xAU,row.yAU,row.zAU,row.vxAUPerDay,row.vyAUPerDay,row.vzAUPerDay].every(Number.isFinite));
