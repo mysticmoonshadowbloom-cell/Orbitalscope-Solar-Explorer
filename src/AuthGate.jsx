@@ -6,7 +6,7 @@ const blank = { name: "", email: "", password: "", confirmPassword: "" };
 
 export default function AuthGate({ children }) {
   const { data: session, isPending } = authClient.useSession();
-  const [mode, setMode] = useState(() => window.location.pathname.replace(/\\/$/, "") === "/signup" ? "signup" : "signin");
+  const [mode, setMode] = useState(() => window.location.pathname.replace(/\/$/, "") === "/signup" ? "signup" : "signin");
   const [form, setForm] = useState(blank);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,14 @@ export default function AuthGate({ children }) {
   const resetError = new URLSearchParams(window.location.search).get("error");
   const currentMode = token ? "reset" : mode;
   const set = (key) => (event) => setForm((old) => ({ ...old, [key]: event.target.value }));
-  const switchMode = (next) => {\n    setMode(next);\n    const nextPath = next === "signup" ? "/signup" : "/";\n    if (window.location.pathname !== nextPath) window.history.pushState({}, "", nextPath);\n    setForm(blank); setMessage(""); setError("");\n  };
+  const switchMode = (next) => {
+    setMode(next);
+    const nextPath = next === "signup" ? "/signup" : "/";
+    if (window.location.pathname !== nextPath) window.history.pushState({}, "", nextPath);
+    setForm(blank);
+    setMessage("");
+    setError("");
+  };
 
   async function submit(event) {
     event.preventDefault(); setError(""); setMessage("");
