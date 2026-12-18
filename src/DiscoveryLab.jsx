@@ -36,6 +36,10 @@ export default function DiscoveryLab() {
   const [motionResult,setMotionResult] = useState(null);
   const [motionCandidateType,setMotionCandidateType] = useState("asteroid");
   const [evidenceInputKey,setEvidenceInputKey] = useState(0);
+  const [crossmatchSite,setCrossmatchSite] = useState({latitude:"",longitude:"",altitudeM:"0",magnitudeLimit:"22"});
+  const [crossmatchBusy,setCrossmatchBusy] = useState("");
+  const [crossmatchResults,setCrossmatchResults] = useState({});
+
   async function refresh() {
     setLoading(true); setError("");
     try { const result = await request("/api/discovery"); setData(result); }
@@ -124,6 +128,19 @@ export default function DiscoveryLab() {
       setNotice("Provisional moving-source candidate saved to your private register.");await refresh();
     } catch(err) { setError(err.message); }
     finally { setBusy(false); }
+  }
+  async function crossmatchImage(image) {
+    setCrossmatchBusy(image.id);setError("");setNotice("");
+    try {
+      const result=await request("/api/discovery",{method:"POST",body:JSON.stringify({
+        action:"catalogue-crossmatch",imageId:image.id,latitude:crossmatchSite.latitude,
+        longitude:crossmatchSite.longitude,altitudeM:crossmatchSite.altitudeM,magnitudeLimit:crossmatchSite.magnitudeLimit
+      })});
+      setCrossmatchResults(old=>({...old,[image.id]:result}));
+      setNotice("NASA/JPL field-of-view catalogue comparison completed. Review each possible match against the measured track.");
+      await refresh();
+    } catch(err) { setError(err.message); }
+    finally { setCrossmatchBusy(""); }
   }
   async function createCandidate(e) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -215,6 +232,15 @@ export default function DiscoveryLab() {
       <div className="discovery-card-head"><div><small>STEP 05 · ASTROMETRY</small><h3>Plate-solving & image evidence</h3></div><span>{data.plateSolveConfigured?"Astrometry.net configured":"API key required"}</span></div>
       <p className="discovery-muted">Plate solving maps image pixels to celestial coordinates. The service receives the selected image; requests are marked non-public in the Astrometry.net submission settings. Its calibration centre is not automatically treated as the moving object's position.</p>
       {!data.plateSolveConfigured&&<p className="discovery-muted">To enable this integration, add ASTROMETRY_NET_API_KEY as an encrypted Preview-only Vercel environment variable for feature/auth-foundation.</p>}
+      <div className="discovery-two">
+        <label>Observing latitude (° north +)<input type="number" min="-90" max="90" step="any" value={crossmatchSite.latitude} onChange={e=>setCrossmatchSite(v=>({...v,latitude:e.target.value}))} placeholder="Required"/></label>
+        <label>Observing longitude (° east +)<input type="number" min="-180" max="180" step="any" value={crossmatchSite.longitude} onChange={e=>setCrossmatchSite(v=>({...v,longitude:e.target.value}))} placeholder="Required"/></label>
+      </div>
+      <div className="discovery-two">
+        <label>Site elevation (metres)<input type="number" min="-500" max="10000" step="any" value={crossmatchSite.altitudeM} onChange={e=>setCrossmatchSite(v=>({...v,altitudeM:e.target.value}))}/></label>
+        <label>Visual magnitude limit<input type="number" min="5" max="30" step="0.5" value={crossmatchSite.magnitudeLimit} onChange={e=>setCrossmatchSite(v=>({...v,magnitudeLimit:e.target.value}))}/></label>
+      </div>
+      <small className="discovery-muted">Enter the actual observing site used for this exposure, not your current phone location unless they are the same. JPL uses the site, UTC exposure time and plate-solved field geometry to predict known objects in the field.</small>
       {data.images.length===0&&<p className="discovery-muted">No evidence images uploaded yet.</p>}
       {data.images.map(image=><article className="discovery-image-row" key={image.id}>
         <div className="discovery-image-info"><b>{image.file_name}</b><small>{image.image_format?.toUpperCase()} · {(Number(image.byte_size)/1048576).toFixed(2)} MB · {image.upload_status}</small>
@@ -225,8 +251,15 @@ export default function DiscoveryLab() {
           {image.upload_status==="validated"&&<button type="button" disabled={busy} onClick={()=>downloadEvidence(image)}>Download</button>}
           {image.upload_status==="validated"&&<button type="button" disabled={busy||!data.plateSolveConfigured||image.plate_solve_status!=="not_requested"} onClick={()=>solveImage(image)}>Plate solve</button>}
           {["queued","solving"].includes(image.plate_solve_status)&&<button type="button" disabled={busy} onClick={()=>refreshPlateSolve(image)}>Check solve</button>}
+          {image.upload_status==="validated"&&image.plate_solve_status==="solved"&&<button type="button" disabled={crossmatchBusy===image.id||!crossmatchSite.latitude||!crossmatchSite.longitude} onClick={()=>crossmatchImage(image)}>{crossmatchBusy===image.id?"Checking JPL…":"Check known asteroids / comets"}</button>}
           <span>{image.plate_solve_status?.replaceAll("_"," ")}</span>
         </div>
+        {crossmatchResults[image.id]&&<div className="discovery-motion-results">
+          <b>JPL comparison · {crossmatchResults[image.id].asteroids.length} asteroid(s), {crossmatchResults[image.id].comets.length} comet(s)</b>
+          <small>Exposure: {fmt(crossmatchResults[image.id].observationTime)} · Field radius: {crossmatchResults[image.id].fieldRadiusDeg}° · Two-pass identification</small>
+          {[["Asteroids",crossmatchResults[image.id].asteroids],["Comets",crossmatchResults[image.id].comets]].map(([label,items])=><div key={label}><b>{label}</b>{items.length?items.map((m,i)=><small key={i}>{m.designation} · separation {Number.isFinite(m.separationArcsec)?m.separationArcsec.toFixed(1)+"″":"not supplied"} · V {Number.isFinite(m.visualMagnitude)?m.visualMagnitude.toFixed(1):"unknown"} · RA {m.ra||"—"} / Dec {m.dec||"—"}</small>):<small>No known {label.toLowerCase()} returned in this field at the selected time and magnitude limit.</small>}</div>)}
+          <small>{crossmatchResults[image.id].caveat}</small>
+        </div>}
       </article>)}
     </section>
     <section className="discovery-card discovery-motion">
