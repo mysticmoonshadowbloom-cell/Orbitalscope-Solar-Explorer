@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { pixelToSky, validateTANWcs } from "../lib/discovery-astrometry.js";
+import { buildAdesReviewPsv } from "../src/discovery-ades.js";
+
+const baseWcs={
+  CTYPE1:"RA---TAN",CTYPE2:"DEC--TAN",CRPIX1:10.5,CRPIX2:20.5,
+  CRVAL1:180,CRVAL2:0,CD1_1:-1/3600,CD1_2:0,CD2_1:0,CD2_2:1/3600,
+  RADESYS:"ICRS"
+};
+
+test("TAN WCS maps the reference pixel to the reference sky coordinate",()=>{
+  const result=pixelToSky(baseWcs,9.5,19.5);
+  assert.ok(Math.abs(result.raDeg-180)<1e-10);
+  assert.ok(Math.abs(result.decDeg)<1e-10);
+  assert.equal(result.coordinateFrame,"ICRS");
+  assert.ok(Math.abs(result.pixelScaleArcsec-1)<1e-8);
+});
+
+test("TAN WCS handles one-arcsecond pixel offsets",()=>{
+  const result=pixelToSky(baseWcs,10.5,20.5);
+  assert.ok(Math.abs(result.raDeg-(180-1/3600))<1e-7);
+  assert.ok(Math.abs(result.decDeg-1/3600)<1e-7);
+});
+
+test("TAN-SIP applies polynomial distortion before the sky projection",()=>{
+  const cards={...baseWcs,CTYPE1:"RA---TAN-SIP",CTYPE2:"DEC--TAN-SIP",A_ORDER:2,B_ORDER:2,A_2_0:0.001,B_0_2:0.001};
+  assert.equal(validateTANWcs(cards).sip,true);
+  const result=pixelToSky(cards,10.5,20.5);
+  assert.ok(result.raDeg<180);
+  assert.ok(result.decDeg>0);
+});
+
+test("unsupported projections are rejected instead of returning fabricated coordinates",()=>{
+  assert.throws(()=>pixelToSky({...baseWcs,CTYPE1:"RA---AIT"},10,20),/TAN or TAN-SIP/);
+});
+
+test("ADES PSV review export preserves observation time and celestial coordinate formatting",()=>{
+  const psv=buildAdesReviewPsv(
+    [{candidate_id:"c1",observed_at:"2026-12-18T10:20:30.000Z",ra_deg:180,dec_deg:-1.5,magnitude:18.2,photometric_band:"R"}],
+    [{id:"c1",provisional_name:"Candidate-A"}],
+    "XXX",
+    "Gaia DR3"
+  );
+  assert.match(psv,/^# version=2022/m);
+  assert.match(psv,/permID\|provID\|trkSub\|mode\|stn\|obsTime\|ra\|dec/);
+  assert.match(psv,/\|Candidate-A\|\|CCD\|XXX\|2026-12-18T10:20:30\.000\|12:00:00\.000\|-01 30 00\.00\|Gaia DR3\|18\.20\|R/);
+  assert.match(psv,/NOT MPC-validated or submitted/);
+});
