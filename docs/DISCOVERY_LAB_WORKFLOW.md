@@ -17,7 +17,11 @@ A candidate record is not an official discovery. Only the relevant scientific au
 - Observing-session records, including site coordinates, elevation, instrument, camera and UTC start time.
 - Observation records with RA/Dec in degrees, positional uncertainty in arcseconds, magnitude, photometric band, coordinate frame, equinox, method, source reference and optional observing-session association.
 - Candidate review history for more data, false positive, known-object match or preparation for external review.
-- Private evidence metadata table for future image-file integration.
+- Private evidence image uploads with short-lived signed URLs, server-side format validation and integrity metadata.
+- FITS primary-header and declared pixel-data length validation; PNG/JPEG/WebP signature validation.
+- Astrometry.net plate-solving submission and status retrieval, with field-centre calibration kept separate from target astrometry.
+- Preliminary three-frame registered raster motion screening in the browser.
+- NASA/JPL SB Identification API field-of-view searches for known asteroids and comets, with possible/no-match records persisted privately.
 - Six database tables protected by forced owner-scoped RLS.
 - React Discovery Lab tab with mobile-responsive candidate, session, measurement and review forms.
 
@@ -79,11 +83,10 @@ RA/Dec are celestial coordinates, not latitude/longitude. Site latitude/longitud
 
 ## Not yet implemented
 
-- Binary image/video upload and private object-storage integration.
-- FITS validation and calibration.
-- Astrometry.net-compatible plate solving.
-- Automated moving-object detection and comet morphology classifier.
-- Automated MPC/JPL cross-match with uncertainty-aware matching.
+- Bias/dark/flat calibration and robust scientific image reduction.
+- FITS pixel-array decoding, source extraction and calibrated astrometric centroiding.
+- Per-track uncertainty-aware catalogue matching (current JPL check identifies known objects in the full image field, not a specific pixel track).
+- Automated comet coma/tail morphology classifier.
 - Orbit fitting and covariance/uncertainty propagation.
 - Meteor video processing, camera calibration and multi-station triangulation.
 - Meteorite dark-flight modelling.
