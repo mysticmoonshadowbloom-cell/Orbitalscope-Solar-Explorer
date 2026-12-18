@@ -3,6 +3,7 @@ import "./discovery-lab.css";
 import { detectMovingSources } from "./discovery-science.js";
 import { decodeFitsImage, extractCentroids, pixelToSky } from "../lib/discovery-astrometry.js";
 import { buildAdesReviewPsv } from "./discovery-ades.js";
+import { angularTrackMetrics } from "./discovery-track.js";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -376,6 +377,19 @@ export default function DiscoveryLab() {
       </div>
       <button type="button" disabled={!data.observations.some(o=>o.ra_deg!=null&&o.dec_deg!=null)} onClick={exportAdesDraft}>Export ADES PSV review draft</button>
       <small className="discovery-muted">Draft only. Do not invent an observatory code or catalogue. MPC schema validation and scientific review are required before submission.</small>
+      {data.candidates.map(candidate=>{
+        const metrics=angularTrackMetrics(data.observations.filter(o=>o.candidate_id===candidate.id));
+        if(metrics.pairs.length===0)return null;
+        const last=metrics.pairs[metrics.pairs.length-1];
+        return <article className="discovery-motion-results" key={"track-"+candidate.id}>
+          <b>{candidate.provisional_name||"Candidate"} · provisional angular motion</b>
+          <span>{metrics.observationCount} measured positions · baseline {(metrics.baselineSeconds/60).toFixed(1)} min</span>
+          <span>Latest interval: {last.separationArcsec.toFixed(3)}″ over {(last.elapsedSeconds/60).toFixed(2)} min</span>
+          <span>Apparent rate: {last.rateArcsecPerMinute.toFixed(3)}″/min · position angle {last.positionAngleDeg.toFixed(1)}°</span>
+          <span>{last.combinedCentroidUncertaintyArcsec==null?"Combined centroid uncertainty unavailable":"Combined centroid-only uncertainty "+last.combinedCentroidUncertaintyArcsec.toFixed(3)+"″"}</span>
+          <small>Preliminary spherical-coordinate difference only. Not an orbit, not a confirmed moving object, and not a substitute for time-standard, WCS and systematic-error validation.</small>
+        </article>;
+      })}
       {data.observations.slice(0,30).map(o=><article className="discovery-measurement" key={o.id}><b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b><span>{fmt(o.observed_at)}</span><span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(6)+"°, "+o.dec_deg.toFixed(6)+"°"}</span><span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec"}</span><span>{o.coordinate_frame||"unspecified"} · {o.equinox||"equinox not recorded"}</span></article>)}
       {data.observations.length===0&&<p className="discovery-muted">Measurements will appear here after the first observation is saved.</p>}
     </section>
