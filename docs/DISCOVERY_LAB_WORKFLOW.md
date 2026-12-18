@@ -134,3 +134,14 @@ These are subsequent engineering and research phases. The current release is a p
 - The evidence validator records the storage ETag and checks it again before private download and plate-solving, so an object overwritten after validation is rejected for those operations.
 - The mobile screening panel downsamples each raster frame to a maximum 2048-pixel side before analysis; reported coordinates are on that resampled pixel grid.
 - The raster screen is optimized for compact bright point-source tracks. It does not automatically classify diffuse comet comae or tails.
+
+## Known-object catalogue identification — JPL SB Ident
+
+- After a successful Astrometry.net plate solution, an authenticated user can query NASA/JPL's Small-Body Identification API for known asteroids and comets predicted inside the image field.
+- The query uses the plate-solved field centre, field radius, UTC capture timestamp and the actual observing-site geodetic latitude, longitude and elevation. The site must be the exposure site, not the user's current phone location unless they are the same.
+- Separate asteroid and comet searches use the JPL two-pass mode and suppress the preliminary first-pass output.
+- The service's predicted catalogue objects are stored in `discovery_matches` as `possible_match` records. A zero-result search is stored as `no_match`.
+- A possible field match is not automatically associated with a particular detected pixel track. The field centre is not the target's measured position. A trained reviewer must compare individual target astrometry, uncertainties, exposure times and predicted motion.
+- No match does not establish a new discovery: the service has magnitude limits, ephemeris uncertainty, catalogue coverage and field-geometry constraints. Independent follow-up and MPC review remain necessary.
+- The integration uses the official JPL SB Identification API: https://ssd-api.jpl.nasa.gov/doc/sb_ident.html
+
