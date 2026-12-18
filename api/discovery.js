@@ -35,7 +35,7 @@ export default async function handler(req, res) {
                           measurement_method, source_reference, notes, created_at
                    from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id]),
           db.query(`select id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,captured_at,image_format,
-                          upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,wcs_header,wcs_downloaded_at,created_at
+                          upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_job_id,plate_solve_result,wcs_header,wcs_downloaded_at,created_at
                    from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id]),
           db.query(`select id,candidate_id,catalogue,matched_designation,angular_separation_arcsec,match_status,queried_at,response_metadata
                    from discovery_matches where user_id=$1 order by queried_at desc limit 200`,[user.id])
