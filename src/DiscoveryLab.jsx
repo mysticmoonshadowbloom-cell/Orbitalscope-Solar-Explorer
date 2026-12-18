@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
 
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
+const blankSession = { sessionName: "", siteName: "", latitude: "", longitude: "", elevationM: "", instrument: "", camera: "", startedAt: new Date().toISOString().slice(0,16) };
 const blankObservation = { observedAt: new Date().toISOString().slice(0,16), raDeg: "", decDeg: "", uncertaintyArcsec: "", magnitude: "", band: "", method: "manual", sourceReference: "", notes: "" };
 const fmt = (value) => value ? new Date(value).toLocaleString() : "Not recorded";
 async function request(url, options = {}) {
@@ -17,6 +18,8 @@ export default function DiscoveryLab() {
   const [notice,setNotice] = useState("");
   const [candidate,setCandidate] = useState(blankCandidate);
   const [observation,setObservation] = useState(blankObservation);
+  const [session,setSession] = useState(blankSession);
+  const [reviewStatus,setReviewStatus] = useState("needs_more_data");
   const [selected,setSelected] = useState("");
   const [filter,setFilter] = useState("all");
   const [busy,setBusy] = useState(false);
@@ -34,6 +37,21 @@ export default function DiscoveryLab() {
     try {
       await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"candidate",...candidate})});
       setCandidate(blankCandidate); setNotice("Candidate saved privately. This is a research record, not a confirmed discovery."); await refresh();
+    } catch(err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function createSession(e) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"session",...session,startedAt:new Date(session.startedAt).toISOString()})});
+      setSession(blankSession); setNotice("Observing session saved to your private research workspace."); await refresh();
+    } catch(err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function submitReview() {
+    if(!activeCandidate) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"review",candidateId:activeCandidate.id,reviewStatus,reviewNotes:"Owner review recorded in Discovery Lab."})});
+      setNotice("Candidate review recorded. This does not confer an official discovery designation."); await refresh();
     } catch(err) { setError(err.message); } finally { setBusy(false); }
   }
   async function createObservation(e) {
@@ -82,10 +100,19 @@ export default function DiscoveryLab() {
         <button disabled={busy||!activeCandidate}>{busy?"Saving…":"Save observation"}</button>
       </form>
     </section>
+    <form className="discovery-card discovery-session-form" onSubmit={createSession}>
+      <div className="discovery-card-head"><div><small>OBSERVING LOG</small><h3>Create an observing session</h3></div><span>Private</span></div>
+      <div className="discovery-two"><label>Session name<input required maxLength="120" value={session.sessionName} onChange={e=>setSession({...session,sessionName:e.target.value})} placeholder="e.g. Asteroid field observation"/></label><label>Start time<input required type="datetime-local" value={session.startedAt} onChange={e=>setSession({...session,startedAt:e.target.value})}/></label></div>
+      <div className="discovery-two"><label>Site name<input value={session.siteName} onChange={e=>setSession({...session,siteName:e.target.value})} placeholder="Observing site or observatory"/></label><label>Instrument<input value={session.instrument} onChange={e=>setSession({...session,instrument:e.target.value})} placeholder="Telescope / lens"/></label></div>
+      <div className="discovery-two"><label>Latitude<input type="number" min="-90" max="90" step="any" value={session.latitude} onChange={e=>setSession({...session,latitude:e.target.value})}/></label><label>Longitude<input type="number" min="-180" max="180" step="any" value={session.longitude} onChange={e=>setSession({...session,longitude:e.target.value})}/></label></div>
+      <div className="discovery-two"><label>Elevation (metres)<input type="number" step="any" value={session.elevationM} onChange={e=>setSession({...session,elevationM:e.target.value})}/></label><label>Camera<input value={session.camera} onChange={e=>setSession({...session,camera:e.target.value})} placeholder="Camera model / sensor"/></label></div>
+      <button disabled={busy}>{busy?"Saving…":"Save observing session"}</button>
+    </form>
     <section className="discovery-card discovery-register">
       <div className="discovery-card-head"><div><small>STEP 03</small><h3>Candidate register</h3></div><button type="button" className="discovery-refresh" onClick={refresh}>Refresh records</button></div>
       <div className="discovery-filter"><label>Filter candidates<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All categories</option><option value="asteroid">Asteroids</option><option value="comet">Comets</option><option value="meteor_event">Meteor events</option></select></label><span>{loading?"Loading…":visible.length+" records"}</span></div>
       {visible.length===0&&!loading&&<p className="discovery-muted">No candidates yet. Register your first research candidate above.</p>}
+      {activeCandidate&&<div className="discovery-review-controls"><b>Review selected: {activeCandidate.provisional_name}</b><label>Review decision<select value={reviewStatus} onChange={e=>setReviewStatus(e.target.value)}><option value="needs_more_data">More observations required</option><option value="false_positive">False positive</option><option value="known_object">Matched to known object</option><option value="ready_for_external_review">Unmatched — prepare for external review</option></select></label><button type="button" disabled={busy} onClick={submitReview}>Record review</button><small>Official MPC processing and designation cannot be assigned here.</small></div>}
       {visible.map(c=><article className={"discovery-candidate "+(activeCandidate?.id===c.id?"selected":"")} key={c.id} onClick={()=>setSelected(c.id)}>
         <div><b>{c.provisional_name}</b><small>{c.candidate_type.replace("_"," ")} · {c.source}</small></div>
         <div><span className={"discovery-status status-"+c.status}>{c.status.replaceAll("_"," ")}</span><small>{c.observation_count} observations · last: {fmt(c.last_observed_at)}</small></div>
