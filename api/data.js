@@ -41,7 +41,7 @@ async function meteorites(req,res){
   const limit=bounded(req.query?.limit,200,10,500);
   const items=records.map(x=>{
     const yearValue=x.year??x.year_date??x.yearDate;
-    const yearMatch=String(yearValue??"").match(/\\d{4}/);
+    const yearMatch=String(yearValue??"").match(/\d{4}/);
     return {
       name:x.name||x.place||"Unnamed",
       id:x.id??x.cartodb_id??null,
