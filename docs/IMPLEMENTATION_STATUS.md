@@ -182,3 +182,13 @@
 - Meteoroid mode shows an educational particle-stream simulation and explains meteoroid / meteor / meteorite terminology.
 - Scientific limitations: 3D paths, particle positions and motion are illustrative, not live propagated ephemerides or a forecast of observed meteor rates. Catalogue elements are not instantaneous positions; unknown physical values remain unavailable.
 - Deployment status: source committed to `feature/auth-foundation`; Vercel Preview deployment attempt was blocked by the team's `api-deployments-free-per-day` limit. Production remains untouched.
+
+
+### Live small-body ephemeris integration
+- Added `resource=smallbody-vectors` to the existing shared `api/data.js` dispatcher, preserving the Vercel serverless function count.
+- The endpoint accepts a numeric JPL SPK ID only and requests hourly heliocentric Cartesian vectors for a bounded 24-hour interval from JPL Horizons (Ecliptic J2000, AU and AU/day).
+- Asteroid selection maps to JPL SPK IDs for Ceres, Vesta, Eros, Bennu and Apophis. Comet selection uses the SPK ID returned by the JPL SBDB catalogue.
+- The 3D scene plots the fetched hourly trajectory and animates the selected body through the returned samples. The detail panel shows the first returned epoch, position and velocity.
+- If Horizons is unavailable or cannot resolve an SPK ID, the UI reports the live-data error and retains its clearly-labelled illustrative orbit fallback.
+- Meteor-shower / meteoroid particle motion is an educational atmospheric-entry simulation; it is not individual particle tracking or a visibility forecast.
+- Verification: source integration and GitHub branch commit checked. A new build run and Preview deployment remain pending; Vercel previously rejected deployments due to the team's daily API deployment quota. Production remains untouched.
