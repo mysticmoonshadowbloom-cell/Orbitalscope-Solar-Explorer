@@ -3,7 +3,6 @@
 **Audit date:** 2026-12-18  
 **Repository:** `mysticmoonshadowbloom-cell/Orbitalscope-Solar-Explorer`  
 **Audited ref:** `feature/auth-foundation`  
-**Audited ref:** `feature/auth-foundation`  
 **Latest implementation commits:** `526035c`, `e104d69`  
 **Scope:** Read-only code inspection. No production resources modified.
 
@@ -21,17 +20,16 @@
 | Interactive 3D Solar System | Partial | Three.js scene, selectable bodies, drag rotation, zoom and pause/resume exist. Current body list and positions are illustrative, not a complete accurate ephemeris model. |
 | Sun and eight planets | Partial | Sun and eight planets are included in the 3D scene; relative scale/orbits are not physically scaled. |
 | Dwarf planets | Partial | Pluto, Ceres, Eris, Haumea and Makemake now appear in the illustrative object catalogue; ephemeris-backed positions and verified full fact sheets remain pending. |
-| Dwarf planets | Partial | Ceres is included; Pluto, Eris, Haumea and Makemake are not in the current scene. |
 | Planet detail panels | Partial | Basic description, approximate distance, speed and period exist; requested physical facts/moons/atmosphere/composition are incomplete. |
 | Live orbital positions / JPL Horizons | Not started | No Horizons data integration found; 3D positions are generated locally for illustration. |
 | Asteroid / NEO tracker | Partial | NASA NeoWs server proxy and in-app close-approach list added, with date-window and NASA hazard-flag filters, source links and private watchlist save action. Preview end-to-end feed test and orbit/uncertainty visualization remain pending. |
 | Potentially hazardous asteroid classification | Not started | No authoritative classification workflow or data model found. |
 | Asteroid orbit visualization and uncertainty | Not started | No live orbital elements/uncertainty integration. |
-| Comet tracker | Partial | JPL Small-Body Database source link and explicit limitation panel added; no in-app live comet catalogue or orbital data yet. |
+| Comet tracker | Partial | Added JPL SBDB Query API server adapter and in-app catalogue with orbital elements, epoch/source context and JPL detail links. Needs live Preview response validation and search/detail refinement. |
 | Meteor shower calendar | Partial | Static recurring shower windows exist; no year-specific ephemerides or live radiant/visibility calculation. |
 | Meteoroid taxonomy / parent bodies | Not started | No structured stream taxonomy found. |
-| Fireball map | Not started | No map or fireball record integration found. |
-| Confirmed meteorite recovery map | Not started | No recovery dataset or map found. |
+| Fireball reports | Partial | Added CNEOS Fireball API proxy and in-app record list. Geographic map rendering and location completeness checks remain pending. |
+| Meteorite recovery map | Partial | Added NASA Open Data meteorite-landings proxy and coordinate-based world plotting. Dataset provenance and classification should be reviewed; not all records necessarily represent independently re-verified recovery coordinates. |
 | Worldwide sky visibility map | Not started | No location-aware map or visibility calculations found. |
 | Astronomy calendar | Partial | Month/year controls and event-type filters exist. Dates are recurring approximate reference windows, not year-specific event predictions. |
 | Local time and UTC conversion | Not started | No location/timezone-based event conversion found in the app. |
@@ -53,6 +51,10 @@
 | Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
 
 ## New implementation in this audit cycle
+- Added `api/space/comets.js` using JPL SBDB Query API and a Comets screen with catalogue orbital elements.
+- Added `api/space/fireballs.js` using the CNEOS Fireball API and a fireball records screen.
+- Added `api/space/meteorites.js` using NASA Open Data meteorite landings and a coordinate plot of records with coordinates.
+- Added `src/SmallBodies.jsx` and `src/small-bodies.css`, integrated under Comets & Meteors navigation.
 - Added `api/nasa/neo-feed.js`, a server-side NASA NeoWs feed proxy with a maximum seven-day query window, bounded output fields, cache headers and server-only API key handling (falls back to NASA DEMO_KEY).
 - Added `src/LiveTracking.jsx` and `src/live-tracking.css`: in-app asteroid close-approach list, hazard-flag filter, key measurements, source links and authenticated watchlist save.
 - Added Pluto, Eris, Haumea and Makemake to the existing illustrative Solar System object catalogue. Their displayed values remain labelled reference approximations, not live ephemerides.
@@ -61,12 +63,11 @@
 
 ## Verified repository facts
 - Frontend: React, Vite and Three.js.
-- Serverless API routes exist for health, NASA APOD, exoplanets, NASA images and NASA DONKI.
+- Serverless API routes exist for health, NASA APOD, exoplanets, NASA images, NASA DONKI, NeoWs, JPL SBDB comets, CNEOS fireballs and NASA meteorite landings.
 - Better Auth UI/server setup and Neon PostgreSQL workspace endpoints exist.
-- Current main navigation includes Overview, Asteroid Tracker, Sky Calendar, Object Explorer, NASA Research and Data Sources.
+- Main navigation includes Overview, Asteroid Tracker, Sky Calendar, Object Explorer, Live Tracking, Comets & Meteors, My Workspace and NASA Research.
 - The current calendar uses recurring approximate dates.
 - The current 3D scene explicitly labels itself illustrative and not live ephemerides.
-- The asteroid tracker opens a JPL CAD query externally; it does not render a live result set inside the application.
 
 ## Highest-priority implementation backlog
 
