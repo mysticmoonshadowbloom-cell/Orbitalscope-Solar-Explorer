@@ -35,6 +35,8 @@ export default function DiscoveryLab() {
   const [framesRegistered,setFramesRegistered] = useState(false);
   const [motionBusy,setMotionBusy] = useState(false);
   const [motionResult,setMotionResult] = useState(null);
+  const [motionCandidateType,setMotionCandidateType] = useState("asteroid");
+  const [evidenceInputKey,setEvidenceInputKey] = useState(0);
   async function refresh() {
     setLoading(true); setError("");
     try { const result = await request("/api/discovery"); setData(result); }
@@ -62,7 +64,7 @@ export default function DiscoveryLab() {
       if(!transfer.ok) throw new Error("Private object-storage upload failed ("+transfer.status+"). Retry the upload.");
       const confirmed=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"confirm-image-upload",imageId:prepared.image.id})});
       setNotice("Evidence uploaded and validated privately: "+confirmed.image.file_name);
-      setEvidenceFile(null);setEvidenceCapturedAt("");
+      setEvidenceFile(null);setEvidenceCapturedAt("");setEvidenceInputKey(v=>v+1);
       await refresh();
     } catch(err) { setError(err.message); }
     finally { setUploading(false); }
@@ -108,7 +110,7 @@ export default function DiscoveryLab() {
     setBusy(true);setError("");
     try {
       await request("/api/discovery",{method:"POST",body:JSON.stringify({
-        action:"candidate",candidateType:"asteroid",provisionalName:"Raster-track-"+new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+(index+1),
+        action:"candidate",candidateType:motionCandidateType,provisionalName:"Raster-track-"+new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14)+"-"+(index+1),
         source:"automated-raster-screen",firstDetectedAt:new Date(frameTimes[0]).toISOString(),
         notes:"Preliminary three-frame registered raster screen. Pixel centroids: "+JSON.stringify(track)+". Not a confirmed object; plate-solve, astrometry, catalogue cross-match and independent follow-up are still required."
       })});
@@ -198,7 +200,7 @@ export default function DiscoveryLab() {
     <form className="discovery-card discovery-evidence" onSubmit={uploadEvidence}>
       <div className="discovery-card-head"><div><small>STEP 04 · EVIDENCE INTAKE</small><h3>Upload observation image</h3></div><span>Private storage</span></div>
       <p className="discovery-muted">Accepted: FITS / FIT / FTS, PNG, JPEG and WebP. Maximum 100 MB per image. FITS headers are checked server-side before the image is marked validated.</p>
-      <label>Evidence file<input required type="file" accept=".fits,.fit,.fts,.fz,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/fits" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)}/></label>
+      <label>Evidence file<input key={evidenceInputKey} required type="file" accept=".fits,.fit,.fts,.fz,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/fits" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)}/></label>
       <div className="discovery-two"><label>Link to candidate (optional)<select value={evidenceCandidate} onChange={e=>setEvidenceCandidate(e.target.value)}><option value="">No candidate association</option>{data.candidates.map(c=><option key={c.id} value={c.id}>{c.provisional_name}</option>)}</select></label><label>Capture time (optional)<input type="datetime-local" value={evidenceCapturedAt} onChange={e=>setEvidenceCapturedAt(e.target.value)}/></label></div>
       <button disabled={uploading||!evidenceFile}>{uploading?"Uploading and validating…":"Upload private evidence"}</button>
       <small className="discovery-muted">A SHA-256 checksum is calculated in your browser and stored with the evidence metadata. Upload bytes go directly to the private Neon Preview bucket.</small>
@@ -223,7 +225,7 @@ export default function DiscoveryLab() {
     <section className="discovery-card discovery-motion">
       <div className="discovery-card-head"><div><small>STEP 06 · MOVING-SOURCE SCREEN</small><h3>Three-frame asteroid / comet screening</h3></div><span>Pixel-space only</span></div>
       <p className="discovery-muted">Choose three sequential PNG/JPEG/WebP images of the same field. They must already be calibrated and registered to the same pixel grid. This lightweight screen searches for bright point sources with approximately linear motion.</p>
-      <label>Three registered image frames<input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e=>setFrameFiles(Array.from(e.target.files||[]).slice(0,3))}/><small>{frameFiles.length} of 3 selected</small></label>
+      <div className="discovery-two"><label>Candidate category<select value={motionCandidateType} onChange={e=>setMotionCandidateType(e.target.value)}><option value="asteroid">Asteroid / minor-planet candidate</option><option value="comet">Comet candidate</option></select></label><label>Three registered image frames<input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e=>setFrameFiles(Array.from(e.target.files||[]).slice(0,3))}/><small>{frameFiles.length} of 3 selected</small></label></div>
       {frameFiles.map((file,i)=><div className="discovery-two" key={i}><label>Frame {i+1}: {file.name}</label><label>Observation time<input type="datetime-local" value={frameTimes[i]} onChange={e=>setFrameTimes(old=>old.map((v,j)=>j===i?e.target.value:v))}/></label></div>)}
       <label className="discovery-check"><input type="checkbox" checked={framesRegistered} onChange={e=>setFramesRegistered(e.target.checked)}/> I confirm these frames are calibrated and registered to the same pixel grid.</label>
       <button type="button" disabled={motionBusy||frameFiles.length!==3||!framesRegistered} onClick={runMotionScreen}>{motionBusy?"Analysing frames…":"Run preliminary moving-source screen"}</button>
