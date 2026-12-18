@@ -30,8 +30,8 @@
 | Meteoroid taxonomy / parent bodies | Not started | No structured stream taxonomy found. |
 | Fireball reports | Partial | Added CNEOS Fireball API proxy and in-app record list. Geographic map rendering and location completeness checks remain pending. |
 | Meteorite recovery map | Partial | Added NASA Open Data meteorite-landings proxy and coordinate-based world plotting. Dataset provenance and classification should be reviewed; not all records necessarily represent independently re-verified recovery coordinates. |
-| Worldwide sky visibility map | Not started | No location-aware map or visibility calculations found. |
-| Astronomy calendar | Partial | Month/year controls and event-type filters exist. Dates are recurring approximate reference windows, not year-specific event predictions. |
+| Local sky visibility | Partial | Added device-permission/manual coordinates and JPL Horizons topocentric azimuth/altitude samples for the Sun, Moon and eight planets; weather, terrain and light pollution are not modelled. |
+| Astronomy calendar | Partial | USNO year-specific seasons, primary lunar phases and global solar-eclipse dates are integrated; recurring meteor-shower windows remain typical reference periods, not exact yearly peak predictions. |
 | Local time and UTC conversion | Not started | No location/timezone-based event conversion found in the app. |
 | Orbital measurements and unit conversion | Partial | Some static AU and km/s values are displayed; no comprehensive live orbital-elements table or unit converter. |
 | NASA APOD | Needs testing | Server route and dashboard UI exist; earlier preview API smoke test returned HTTP 200, but current commit deployment and ongoing feed behaviour need retest. |
@@ -150,3 +150,15 @@
 - Displays position (AU), velocity (AU/day), common epoch, reference frame and retrieval time. Planet mesh sizes are enlarged for legibility; position distances remain linearly scaled and the view is explicitly not a ground-observer sky-visibility calculation.
 - Includes mobile-responsive layout, low-power WebGL settings, refresh control and a numeric-table fallback when WebGL is unavailable.
 - Code is committed to `feature/auth-foundation`; Vercel Preview build, live nine-body query, Android interaction and scientific display checks remain pending. Production remains untouched.
+
+
+## Local sky visibility and year-specific astronomy calendar — 2026-12-18
+- Added `src/LiveSky.jsx` and `src/live-sky.css`, integrated as the **Local Sky** navigation view.
+- The observer location can be supplied through browser geolocation permission or manually entered latitude/longitude/altitude. No location is written to the OrbitScope workspace database.
+- Added a server-side JPL Horizons observer-table adapter in the existing shared `api/data.js` dispatcher. It validates observer coordinates and requests hourly topocentric apparent azimuth/altitude for the Sun, Moon and eight planets over the next 24 hours.
+- JPL requests use the selected geodetic observing site, Ecliptic-independent local horizon coordinates, apparent/refraction mode, and explicit degree units. UI assessments distinguish geometric altitude from guaranteed naked-eye visibility; cloud, terrain, building, light-pollution and lunar-glare models are not included.
+- Added `src/SkyCalendar.jsx` and `src/sky-calendar.css`, replacing the previous static recurring date list. Added a year-specific USNO data adapter for equinoxes, solstices, perihelion/aphelion, primary lunar phases and global solar-eclipse dates.
+- Recurring meteor-shower activity/peak windows are still displayed as typical annual reference intervals; the UI explicitly does not present them as exact year-specific peak predictions.
+- Added shared Vercel rewrites for `/api/sky` and `/api/sky-calendar` to avoid increasing the Serverless Function count.
+- Added data-source provenance and updated the Data Sources screen to distinguish connected services from planned integrations.
+- Build, live Preview API tests, Android browser geolocation permission flow, and location-specific observing validation remain pending. Production resources remain untouched.
