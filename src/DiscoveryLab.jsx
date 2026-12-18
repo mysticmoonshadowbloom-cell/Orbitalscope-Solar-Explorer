@@ -154,7 +154,7 @@ export default function DiscoveryLab() {
       const previewScale=Math.min(1,1200/Math.max(imageData.width,imageData.height));
       const previewWidth=Math.max(1,Math.round(imageData.width*previewScale)),previewHeight=Math.max(1,Math.round(imageData.height*previewScale));
       const sample=[];const sampleStride=Math.max(1,Math.floor(imageData.pixels.length/50000));
-      for(let i=0;i<imageData.pixels.length;i+=sampleStride)sample.push(imageData.pixels[i]);
+      for(let i=0;i<imageData.pixels.length;i+=sampleStride)if(Number.isFinite(imageData.pixels[i]))sample.push(imageData.pixels[i]);
       sample.sort((a,b)=>a-b);
       const low=sample[Math.floor(sample.length*0.01)]??0,high=sample[Math.floor(sample.length*0.99)]??1;
       const canvas=document.createElement("canvas");canvas.width=previewWidth;canvas.height=previewHeight;
