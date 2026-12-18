@@ -137,6 +137,33 @@ export default function DiscoveryLab() {
     } catch(err) { setError(err.message); }
     finally { setBusy(false); }
   }
+
+  async function measureFitsSources(image) {
+    setAstrometryBusy(image.id);setError("");setNotice("");
+    try {
+      if(image.image_format!=="fits"||!image.candidate_id||!image.captured_at)throw new Error("A linked candidate, uncompressed FITS image and capture timestamp are required.");
+      let wcs=image.wcs_header;
+      if(!wcs||!Object.keys(wcs).length){const fetched=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"fetch-wcs",imageId:image.id})});wcs=fetched.header;await refresh();}
+      const signed=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"download-image",imageId:image.id})});
+      const response=await fetch(signed.url);if(!response.ok)throw new Error("Private FITS download failed ("+response.status+").");
+      const buffer=await response.arrayBuffer();if(buffer.byteLength>70*1024*1024)throw new Error("Browser astrometry is limited to 70 MB per FITS image on this mobile workflow.");
+      const imageData=decodeFitsImage(buffer);
+      const extracted=extractCentroids(imageData,{maxSources:250});
+      const sources=extracted.sources.map((source,index)=>{const sky=pixelToSky(wcs,source.x,source.y);return {...source,...sky,index:index+1,uncertaintyArcsec:source.centroidSigmaPx*sky.pixelScaleArcsec};});
+      setAstrometryResults(old=>({...old,[image.id]:{sources,width:imageData.width,height:imageData.height,bitpix:imageData.bitpix,background:extracted.background,noiseSigma:extracted.sigma,threshold:extracted.threshold,method:extracted.method,caveat:extracted.caveat,header:wcs}}));
+      setNotice("FITS source extraction complete. Select the suspected moving object only after visually checking its location against the original image.");
+    } catch(err) {setError(err.message);}
+    finally {setAstrometryBusy("");}
+  }
+  async function saveAstrometricSource(image,source) {
+    setBusy(true);setError("");
+    try {
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"observation",candidateId:image.candidate_id,observedAt:image.captured_at,raDeg:source.raDeg,decDeg:source.decDeg,uncertaintyArcsec:source.uncertaintyArcsec,coordinateFrame:source.coordinateFrame,equinox:source.equinox,method:"fits-centroid-wcs",sourceReference:"Astrometry.net WCS FITS job "+image.plate_solve_job_id+"; evidence image "+image.id,notes:"Pixel centroid x="+source.x.toFixed(3)+", y="+source.y.toFixed(3)+"; SNR≈"+source.snr.toFixed(1)+"; FWHM≈"+source.fwhmPx.toFixed(2)+" px. Positional uncertainty is an approximate centroid-only estimate; not a complete astrometric error budget."})});
+      setNotice("Measured RA/Dec saved as a provisional observation. Review image quality and uncertainty before any external submission.");await refresh();
+    } catch(err) {setError(err.message);}
+    finally {setBusy(false);}
+  }
+
   async function crossmatchImage(image) {
     setCrossmatchBusy(image.id);setError("");setNotice("");
     try {
