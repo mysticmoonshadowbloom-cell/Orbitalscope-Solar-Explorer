@@ -84,10 +84,10 @@ RA/Dec are celestial coordinates, not latitude/longitude. Site latitude/longitud
 ## Not yet implemented
 
 - Bias/dark/flat calibration and robust scientific image reduction.
-- FITS pixel-array decoding, source extraction and calibrated astrometric centroiding.
-- Per-track uncertainty-aware catalogue matching (current JPL check identifies known objects in the full image field, not a specific pixel track).
+- Bias/dark/flat calibration, robust PSF fitting and calibrated astrometric centroiding.
+- Full multi-epoch target association with WCS/reference-catalogue systematic uncertainties, observer/timing corrections and independent residual validation. Current per-observation JPL matching is a screening stage.
 - Automated comet coma/tail morphology classifier.
-- Orbit fitting and covariance/uncertainty propagation.
+- Numerical Keplerian orbit determination, covariance propagation and independent orbit validation.
 - Meteor video processing, camera calibration and multi-station triangulation.
 - Meteorite dark-flight modelling.
 - Automated ADES validation/submission.
@@ -157,6 +157,10 @@ These are subsequent engineering and research phases. The current release is a p
 - A bounded local-maximum and flux-weighted centroid detector ranks up to 250 compact sources and renders a contrast-stretched preview with numbered centroid overlays for manual target selection. The TAN/TAN-SIP WCS transformation maps zero-based image pixel centres to RA/Dec; unsupported projections are rejected.
 - The user must visually identify the candidate source before saving its coordinates as an observation. Field-centre coordinates are never substituted for source coordinates.
 - Multiple manually confirmed source positions saved to the same candidate can be compared chronologically using spherical angular separation, RA-wrap-safe position angle and apparent angular rate. This is a preliminary track summary only; it does not fit an orbit, predict future positions or confirm object identity.
+- FITS-derived observations require the user to associate the actual observing session before saving; that session supplies the geodetic observer location for topocentric JPL prediction.
+- Individual ICRS observations can be queried against the NASA/JPL SB Identification API at their exact UTC observation time. High-fidelity two-pass asteroid and comet predictions are compared with the measured RA/Dec using spherical angular separation. Results are linked to the individual observation, not just the candidate.
+- Screening uses a provisional tolerance of max(5 arcsec, 3 × centroid-only uncertainty), capped at 60 arcsec (10 arcsec if uncertainty is absent). Results inside this tolerance are labelled `possible_match`; other nearby predictions remain `unreviewed`. Nothing is automatically confirmed. This is not a complete astrometric uncertainty budget.
+- With at least three time-separated positions, the interface displays a weighted linear tangent-plane apparent-motion fit and residual RMS as orbit-fitting preparation. It is not a Keplerian orbit fit and does not model parallax, light time, observer motion, acceleration or perturbations.
 - The reported centroid uncertainty is a signal-to-noise/FWHM approximation only. It excludes WCS fit residuals, catalogue errors, atmospheric refraction, optical distortion, timing error, trailing, blending and other systematics. It must not be treated as final MPC-grade astrometric uncertainty.
 - Browser processing is limited to 50 MB and 8 megapixels per image for this mobile workflow. Compressed FITS, FITS cubes, 64-bit integer primary images and non-TAN projections are not supported by this stage.
 - The Discovery Lab can export observations with RA/Dec as an ADES PSV review draft. It does not validate the MPC submission schema, supply an observatory code or reference catalogue, or submit anything to the MPC.
