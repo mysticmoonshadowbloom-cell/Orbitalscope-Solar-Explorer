@@ -50,6 +50,11 @@
 | Accessibility and mobile performance | Needs testing | Responsive CSS exists; no formal accessibility, low-end Android or WebGL fallback test evidence. |
 | Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
 
+## Deployment-limit remediation
+- Vercel Hobby permits at most 12 Serverless Functions per deployment. The initial 14 API route files exceeded this limit.
+- Consolidated comet, fireball, meteorite and JPL Horizons handlers into `api/data.js`; `vercel.json` rewrites preserve the original client-facing endpoint paths. Removed the four individual function files, reducing the API function count from 14 to 11.
+- The next Preview build must confirm the rewrites, data-source responses and deployment function count. This is a code-level remediation until Preview passes.
+
 ## New implementation in this audit cycle
 - Added `api/jpl/ephemeris.js` as a server-side JPL Horizons vectors adapter for selected major planets and Pluto, with a fixed heliocentric centre, Ecliptic J2000 frame, AU/AU-day units and bounded two-day window.
 - Added `src/Ephemeris.jsx` and `src/ephemeris.css` to request and display the timestamped JPL output separately from the illustrative 3D animation.
