@@ -96,7 +96,7 @@ async function smallBodyVectors(req,res){
   const stop=new Date(start.getTime()+24*3600000);
   const stamp=d=>d.toISOString().slice(0,16).replace("T"," ");
   const u=new URL("https://ssd.jpl.nasa.gov/api/horizons.api");
-  const params={format:"json",COMMAND:"'DES="+spkid+";'",OBJ_DATA:"'YES'",MAKE_EPHEM:"'YES'",EPHEM_TYPE:"'VECTORS'",CENTER:"'500@10'",START_TIME:"'"+stamp(start)+"'",STOP_TIME:"'"+stamp(stop)+"'",STEP_SIZE:"'1 h'",VEC_TABLE:"'2'",CSV_FORMAT:"'YES'",OUT_UNITS:"'AU-D'",REF_PLANE:"'ECLIPTIC'",REF_SYSTEM:"'J2000'"};
+  const params={format:"json",COMMAND:"'DES="+spkid+";'",OBJ_DATA:"'YES'",MAKE_EPHEM:"'YES'",EPHEM_TYPE:"'VECTORS'",CENTER:"'500@10'",START_TIME:"'"+stamp(start)+"'",STOP_TIME:"'"+stamp(stop)+"'",STEP_SIZE:"'1 h'",VEC_TABLE:"'2'",VEC_LABELS:"'NO'",CSV_FORMAT:"'YES'",OUT_UNITS:"'AU-D'",REF_PLANE:"'ECLIPTIC'",REF_SYSTEM:"'J2000'"};
   for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
   const r=await fetch(u,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(25000)});
   if(!r.ok)throw new Error("JPL Horizons small-body vectors HTTP "+r.status);
