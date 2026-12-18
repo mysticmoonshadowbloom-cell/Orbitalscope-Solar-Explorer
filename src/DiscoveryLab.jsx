@@ -449,6 +449,7 @@ export default function DiscoveryLab() {
             {m.response_metadata?.predictedRaDeg!=null&&<small>Predicted ICRF: RA {Number(m.response_metadata.predictedRaDeg).toFixed(7)}° · Dec {Number(m.response_metadata.predictedDecDeg).toFixed(7)}°</small>}
             {m.response_metadata?.visualMagnitude!=null&&<small>Predicted V magnitude: {m.response_metadata.visualMagnitude}</small>}
             {m.response_metadata?.provisionalToleranceArcsec!=null&&<small>Screening tolerance: {m.response_metadata.provisionalToleranceArcsec} arcsec</small>}
+            {m.response_metadata?.jplPredictionTimeUtc&&<small>JPL prediction UTC: {fmt(m.response_metadata.jplPredictionTimeUtc)} · timestamp rounding {m.response_metadata.timestampRoundingOffsetMs} ms</small>}
             <small>{m.response_metadata?.caveat||"A possible match is not confirmation of identity."}</small>
           </div>)}
         </article>;
