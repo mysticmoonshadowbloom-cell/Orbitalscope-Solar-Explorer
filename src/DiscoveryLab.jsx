@@ -68,6 +68,14 @@ export default function DiscoveryLab() {
     } catch(err) { setError(err.message); }
     finally { setUploading(false); }
   }
+  async function downloadEvidence(image) {
+    setBusy(true);setError("");
+    try {
+      const result=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"download-image",imageId:image.id})});
+      window.open(result.url,"_blank","noopener,noreferrer");
+    } catch(err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
   async function solveImage(image) {
     setBusy(true);setError("");setNotice("");
     try {
@@ -214,6 +222,7 @@ export default function DiscoveryLab() {
           {image.plate_solve_result?.centerRaDeg!=null&&<small>Field centre: RA {Number(image.plate_solve_result.centerRaDeg).toFixed(5)}° · Dec {Number(image.plate_solve_result.centerDecDeg).toFixed(5)}°</small>}
         </div>
         <div className="discovery-image-actions">
+          {image.upload_status==="validated"&&<button type="button" disabled={busy} onClick={()=>downloadEvidence(image)}>Download</button>}
           {image.upload_status==="validated"&&<button type="button" disabled={busy||!data.plateSolveConfigured||image.plate_solve_status!=="not_requested"} onClick={()=>solveImage(image)}>Plate solve</button>}
           {["queued","solving"].includes(image.plate_solve_status)&&<button type="button" disabled={busy} onClick={()=>refreshPlateSolve(image)}>Check solve</button>}
           <span>{image.plate_solve_status?.replaceAll("_"," ")}</span>
