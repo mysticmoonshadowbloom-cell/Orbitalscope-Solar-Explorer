@@ -1,7 +1,7 @@
 import { getAuthenticatedUser, withUserTransaction } from "../lib/user-db.js";
 import { createHash, randomUUID } from "node:crypto";
 import { detectImageFormat, parseFitsHeader, validateRasterSignature } from "../lib/discovery-image.js";
-import { discoveryBucket, presignDiscoveryUpload, inspectDiscoveryObject, readDiscoveryHeader, readDiscoveryObject, presignDiscoveryDownload } from "../lib/discovery-storage.js";
+import { discoveryBucket, presignDiscoveryUpload, inspectDiscoveryObject, readDiscoveryHeader, presignDiscoveryDownload } from "../lib/discovery-storage.js";
 
 const jsonBody = (body) => typeof body === "string" ? JSON.parse(body) : body || {};
 const isoDate = (value) => {
@@ -165,15 +165,13 @@ export default async function handler(req, res) {
           return res.status(409).json({ error: "Stored evidence changed after validation. Re-upload and validate it again before plate solving." });
         }
         if (image.plate_solve_submission_id) return res.status(200).json({ status:image.plate_solve_status,submissionId:image.plate_solve_submission_id,message:"A plate-solving submission already exists for this image." });
-        const bytes = await readDiscoveryObject(image.storage_key);
+        const signedImageUrl = await presignDiscoveryDownload(image.storage_key,900);
         const loginBody = new URLSearchParams({ "request-json": JSON.stringify({ apikey: apiKey }) });
         const loginResponse = await fetch("https://nova.astrometry.net/api/login",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:loginBody,signal:AbortSignal.timeout(30000)});
         const login = await loginResponse.json();
         if (!loginResponse.ok || login.status !== "success" || !login.session) return res.status(502).json({ error:"Astrometry.net authentication failed. Check the configured API key." });
-        const form = new FormData();
-        form.append("request-json",JSON.stringify({session:login.session,publicly_visible:"n",allow_modifications:"d",allow_commercial_use:"d"}));
-        form.append("file",new Blob([bytes],{type:image.media_type}),image.file_name);
-        const uploadResponse = await fetch("https://nova.astrometry.net/api/upload",{method:"POST",body:form,signal:AbortSignal.timeout(90000)});
+        const uploadBody = new URLSearchParams({ "request-json": JSON.stringify({session:login.session,url:signedImageUrl,publicly_visible:"n",allow_modifications:"d",allow_commercial_use:"d"}) });
+        const uploadResponse = await fetch("https://nova.astrometry.net/api/url_upload",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:uploadBody,signal:AbortSignal.timeout(30000)});
         const submission = await uploadResponse.json();
         if (!uploadResponse.ok || submission.status !== "success" || !submission.subid) return res.status(502).json({ error:"Astrometry.net did not accept the image submission." });
         await withUserTransaction(user.id,db=>db.query(
