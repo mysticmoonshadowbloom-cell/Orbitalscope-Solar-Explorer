@@ -50,3 +50,13 @@ All routes require a valid Better Auth session cookie. User-owned records are re
 - `DELETE /api/workspace/alerts?id=<uuid>` — delete only the current user's alert.
 
 The routes return 401 when there is no authenticated session. The SQL migration must be applied before using them.
+
+## NASA data integrations
+
+The Preview branch includes server-side read-only API routes:
+- `GET /api/nasa/apod` — NASA Science APOD Basic feed (current endpoint; not the retired legacy APOD API).
+- `GET /api/nasa/exoplanets` — NASA Exoplanet Archive TAP query.
+- `GET /api/nasa/images?q=nebula` — NASA Image and Video Library search.
+- `GET /api/nasa/space-weather` — NASA CCMC DONKI notifications for the recent seven-day window.
+
+NASA API credentials remain server-side. DONKI uses `NASA_API_KEY` when configured and falls back to the rate-limited `DEMO_KEY` for initial testing. The APOD, Exoplanet Archive and NASA Image Library feeds do not require a browser-side secret. Cache headers reduce repeated upstream requests. NASA/JPL source links and data attribution should remain visible in the interface.
