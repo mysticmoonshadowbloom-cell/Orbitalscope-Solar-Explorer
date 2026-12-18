@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pixelToSky, validateTANWcs } from "../lib/discovery-astrometry.js";
 import { buildAdesReviewPsv } from "../src/discovery-ades.js";
+import { angularTrackMetrics } from "../src/discovery-track.js";
 
 const baseWcs={
   CTYPE1:"RA---TAN",CTYPE2:"DEC--TAN",CRPIX1:10.5,CRPIX2:20.5,
@@ -46,4 +47,29 @@ test("ADES PSV review export preserves observation time and celestial coordinate
   assert.match(psv,/permID\|provID\|trkSub\|mode\|stn\|obsTime\|ra\|dec/);
   assert.match(psv,/\|Candidate-A\|\|CCD\|XXX\|2026-12-18T10:20:30\.000\|12:00:00\.000\|-01 30 00\.00\|Gaia DR3\|18\.20\|R/);
   assert.match(psv,/NOT MPC-validated or submitted/);
+});
+
+test("multi-exposure motion handles RA wrap-around and reports angular rate",()=>{
+  const result=angularTrackMetrics([
+    {id:"a",observed_at:"2026-12-18T10:00:00.000Z",ra_deg:359.999,dec_deg:0,positional_uncertainty_arcsec:0.5},
+    {id:"b",observed_at:"2026-12-18T10:01:00.000Z",ra_deg:0.001,dec_deg:0,positional_uncertainty_arcsec:0.5}
+  ]);
+  assert.equal(result.observationCount,2);
+  assert.equal(result.pairs.length,1);
+  assert.ok(Math.abs(result.pairs[0].separationArcsec-7.2)<0.01);
+  assert.ok(Math.abs(result.pairs[0].rateArcsecPerMinute-7.2)<0.01);
+  assert.ok(Math.abs(result.pairs[0].positionAngleDeg-90)<0.01);
+  assert.ok(Math.abs(result.pairs[0].combinedCentroidUncertaintyArcsec-Math.sqrt(0.5))<1e-10);
+});
+
+test("multi-exposure motion excludes null coordinates and duplicate timestamps",()=>{
+  const result=angularTrackMetrics([
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:null,dec_deg:0},
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:10,dec_deg:0},
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:11,dec_deg:0},
+    {observed_at:"2026-12-18T10:02:00.000Z",ra_deg:10.001,dec_deg:0}
+  ]);
+  assert.equal(result.observationCount,3);
+  assert.equal(result.pairs.length,1);
+  assert.ok(result.pairs[0].rateArcsecPerMinute>0);
 });
