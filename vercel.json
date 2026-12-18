@@ -6,6 +6,22 @@
     {
       "source": "/signup",
       "destination": "/"
+    },
+    {
+      "source": "/api/space/comets",
+      "destination": "/api/data?resource=comets"
+    },
+    {
+      "source": "/api/space/fireballs",
+      "destination": "/api/data?resource=fireballs"
+    },
+    {
+      "source": "/api/space/meteorites",
+      "destination": "/api/data?resource=meteorites"
+    },
+    {
+      "source": "/api/jpl/ephemeris",
+      "destination": "/api/data?resource=ephemeris"
     }
   ]
 }
