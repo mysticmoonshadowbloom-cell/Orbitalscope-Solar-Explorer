@@ -6,7 +6,7 @@ const blank = { name: "", email: "", password: "", confirmPassword: "" };
 
 export default function AuthGate({ children }) {
   const { data: session, isPending } = authClient.useSession();
-  const [mode, setMode] = useState("signin");
+  const [mode, setMode] = useState(() => window.location.pathname.replace(/\\/$/, "") === "/signup" ? "signup" : "signin");
   const [form, setForm] = useState(blank);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,7 @@ export default function AuthGate({ children }) {
   const resetError = new URLSearchParams(window.location.search).get("error");
   const currentMode = token ? "reset" : mode;
   const set = (key) => (event) => setForm((old) => ({ ...old, [key]: event.target.value }));
-  const switchMode = (next) => { setMode(next); setForm(blank); setMessage(""); setError(""); };
+  const switchMode = (next) => {\n    setMode(next);\n    const nextPath = next === "signup" ? "/signup" : "/";\n    if (window.location.pathname !== nextPath) window.history.pushState({}, "", nextPath);\n    setForm(blank); setMessage(""); setError("");\n  };
 
   async function submit(event) {
     event.preventDefault(); setError(""); setMessage("");
@@ -45,7 +45,7 @@ export default function AuthGate({ children }) {
     <div className="auth-brand"><b>O</b><span><strong>OrbitScope</strong><small>SOLAR EXPLORER</small></span></div>
     <div className="auth-kicker">PRIVATE ASTRONOMY WORKSPACE</div>
     <h1>{title}</h1>
-    <p className="auth-subtitle">Sign in to access your solar-system exploration workspace.</p>
+    <p className="auth-subtitle">{currentMode === "signup" ? "Create a secure account to save and manage your solar-system discoveries." : currentMode === "forgot" ? "Enter your registered email address to receive a secure password reset link." : "Sign in to access your solar-system exploration workspace."}</p>
     {resetError && <div className="auth-error">The reset link is invalid or expired. Request another link.</div>}
     {error && <div className="auth-error" role="alert">{error}</div>}
     {message && <div className="auth-message" role="status">{message}</div>}
