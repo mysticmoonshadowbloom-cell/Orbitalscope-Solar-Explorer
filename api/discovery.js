@@ -328,7 +328,7 @@ export default async function handler(req, res) {
         const row = await withUserTransaction(user.id, async (db) => {
           const owned = await db.query("select id from discovery_candidates where id = $1::uuid and user_id = $2", [candidateId, user.id]);
           if (!owned.rowCount) return null;
-          const ext = fileName.toLowerCase().match(/\\.([a-z0-9]+)$/)?.[1] || "";
+          const ext = fileName.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || "";
           const imageFormat = ext === "fits" || ext === "fit" || ext === "fts" ? "fits" :
             ext === "png" ? "png" : ext === "jpg" || ext === "jpeg" ? "jpeg" : ext === "webp" ? "webp" : null;
           if (!imageFormat) throw new Error("Unsupported discovery image format");
