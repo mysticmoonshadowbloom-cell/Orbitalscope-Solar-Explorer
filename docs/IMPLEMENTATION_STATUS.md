@@ -1,41 +1,98 @@
-# OrbitScope Solar Explorer — Implementation Status
+# OrbitScope Solar Explorer — Implementation Audit
 
-Updated: 2026-12-18
+**Audit date:** 2026-12-18  
+**Repository:** `mysticmoonshadowbloom-cell/Orbitalscope-Solar-Explorer`  
+**Audited ref:** `feature/auth-foundation`  
+**Audited commit:** `2ad4e2b05a27eabed0452ffaa1d9051bf6007554`  
+**Scope:** Read-only code inspection. No production resources modified.
 
-## Current delivery baseline
-- React + Vite + Three.js frontend.
-- GitHub repository connected to Vercel project `orbitscope-solar-explorer`.
-- Preview deployment previously reached READY at commit `ecdf1464dbb3db76e907400aebd23578c654c031`.
-- Existing 3D solar-system scene is an educational illustration, not a to-scale ephemeris.
-- Existing asteroid tracker opens NASA JPL CNEOS CAD JSON directly. It does not embed or proxy the API.
-- Existing authentication is not implemented.
+## Status definitions
+- **Partial:** a prototype, UI, static data, external link or backend foundation exists, but the complete requirement is not implemented.
+- **Not started:** no meaningful implementation found in the audited branch.
+- **Needs testing:** code exists but end-to-end behaviour, data accuracy or delivery is not verified.
+- **Complete:** acceptance criteria are implemented and tested. No major astronomy module currently qualifies as complete.
 
-## Changes in this work branch
-- Replaced the December-only Sky Calendar seed list with recurring reference windows across the year.
-- Month and event-type filters now work together.
-- Added clearer warnings that recurring dates are approximate and that exact annual peak UTC, local visibility, moon phase, radiant altitude and local-time conversion are not yet computed.
-- Build workflow now runs for `feature/**` branches as well as `main`.
+## Feature-by-feature status
 
-## Work still required before production
-1. **Astronomy data layer:** implement a server-side, documented integration strategy for JPL Horizons, CNEOS, MPC and ESA NEOCC where terms and API policies permit. Store source, retrieval timestamp, units, uncertainty and object identifiers. Do not expose API keys in browser code.
-2. **Live object positions:** replace illustrative positions with timestamped ephemerides; show epoch, coordinate frame, units and uncertainty. Preserve an explicit educational fallback mode.
-3. **Taxonomy:** add distinct schemas for asteroid spectral/composition classes, orbital families and dynamical groups; comet dynamical classes and parent bodies; meteoroid streams and parent bodies. Do not conflate composition with orbit family.
-4. **Sky events:** calculate annual event instants, local timezone conversion, start/peak/end windows, radiant altitude and moon conditions for the selected observing location. Keep meteor-shower radiants separate from ground-impact recovery locations.
-5. **Fireball/meteorite records:** map only confirmed reported fireball or meteorite recovery records, with source confidence and uncertainty. Never assign predicted impact points to meteor showers.
-6. **Alerts:** implement opt-in reminders for verified predictable events. Do not promise advance alerts for sudden fireballs.
-7. **Authentication and authorization:** select a supported backend, configure secure server-side sessions, email verification and password reset, rate limiting, CSRF protections and database row-level security. No client-only password storage.
-8. **Operational readiness:** accessibility, mobile browser testing, dependency/security review, error monitoring, backup/restore, privacy policy and data-source attribution.
+| Requirement | Status | Evidence / gap |
+|---|---|---|
+| Responsive React/Vite application shell | Partial | React/Vite and responsive CSS exist; Android device testing not evidenced. |
+| Interactive 3D Solar System | Partial | Three.js scene, selectable bodies, drag rotation, zoom and pause/resume exist. Current body list and positions are illustrative, not a complete accurate ephemeris model. |
+| Sun and eight planets | Partial | Sun and eight planets are included in the 3D scene; relative scale/orbits are not physically scaled. |
+| Dwarf planets | Partial | Ceres is included; Pluto, Eris, Haumea and Makemake are not in the current scene. |
+| Planet detail panels | Partial | Basic description, approximate distance, speed and period exist; requested physical facts/moons/atmosphere/composition are incomplete. |
+| Live orbital positions / JPL Horizons | Not started | No Horizons data integration found; 3D positions are generated locally for illustration. |
+| Asteroid / NEO tracker | Partial | UI creates an external JPL CAD JSON link with date and distance filters. No in-app results table, detail view or server-side feed. |
+| Potentially hazardous asteroid classification | Not started | No authoritative classification workflow or data model found. |
+| Asteroid orbit visualization and uncertainty | Not started | No live orbital elements/uncertainty integration. |
+| Comet tracker | Not started | A Halley illustrative marker exists; no live comet catalogue or orbital data. |
+| Meteor shower calendar | Partial | Static recurring shower windows exist; no year-specific ephemerides or live radiant/visibility calculation. |
+| Meteoroid taxonomy / parent bodies | Not started | No structured stream taxonomy found. |
+| Fireball map | Not started | No map or fireball record integration found. |
+| Confirmed meteorite recovery map | Not started | No recovery dataset or map found. |
+| Worldwide sky visibility map | Not started | No location-aware map or visibility calculations found. |
+| Astronomy calendar | Partial | Month/year controls and event-type filters exist. Dates are recurring approximate reference windows, not year-specific event predictions. |
+| Local time and UTC conversion | Not started | No location/timezone-based event conversion found in the app. |
+| Orbital measurements and unit conversion | Partial | Some static AU and km/s values are displayed; no comprehensive live orbital-elements table or unit converter. |
+| NASA APOD | Needs testing | Server route and dashboard UI exist; earlier preview API smoke test returned HTTP 200, but current commit deployment and ongoing feed behaviour need retest. |
+| NASA Exoplanet Archive | Needs testing | Server route and table UI exist; earlier preview API smoke test returned HTTP 200. |
+| NASA Image and Video Library | Needs testing | Server route, search form and result cards exist; earlier preview API smoke test returned HTTP 200. |
+| NASA DONKI space-weather notifications | Needs testing | Server route and UI exist; earlier preview API smoke test returned HTTP 200. Records are published notifications, not predictive alerts. |
+| JPL / MPC / ESA integrations | Not started | Source links/plans only; no implemented data adapters for these providers found. |
+| English + Tamil technical terms | Partial | Some Tamil labels exist in the current 3D detail panel; no complete bilingual glossary/explanation system. |
+| Signup / login / logout | Needs testing | Better Auth integration and AuthGate UI exist; successful end-to-end account creation and sign-in are not confirmed. |
+| Forgot / reset password | Needs testing | UI and server email callback exist; successful email delivery and reset flow are not confirmed. |
+| User preferences API | Partial | Authenticated GET/PUT endpoint exists; settings UI and end-to-end tests are not evidenced. |
+| Saved objects API | Partial | Authenticated GET/POST/DELETE endpoint exists; watchlist UI and end-to-end tests are not evidenced. |
+| Event alerts API | Partial | Authenticated GET/POST/DELETE persistence endpoint exists; scheduler and actual notification delivery are not implemented. |
+| 24-hour advance notifications | Not started | No event scheduler or tested delivery channel. |
+| Private user-data isolation | Needs testing | Preview DB migration, RLS policies and user-scoped API transaction helper exist; cross-user access tests remain required. |
+| Accessibility and mobile performance | Needs testing | Responsive CSS exists; no formal accessibility, low-end Android or WebGL fallback test evidence. |
+| Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
 
-## External prerequisites / gates
-- A supported backend and database must be provisioned and approved.
-- Email verification and password-reset flows require a verified sender/domain and mail delivery configuration.
-- Any API credentials must be stored as server-side environment variables in the hosting platform.
-- Location-based sky visibility requires explicit user location permission or manual location selection.
-- Production deployment remains gated on user approval and successful security/testing review.
+## Verified repository facts
+- Frontend: React, Vite and Three.js.
+- Serverless API routes exist for health, NASA APOD, exoplanets, NASA images and NASA DONKI.
+- Better Auth UI/server setup and Neon PostgreSQL workspace endpoints exist.
+- Current main navigation includes Overview, Asteroid Tracker, Sky Calendar, Object Explorer, NASA Research and Data Sources.
+- The current calendar uses recurring approximate dates.
+- The current 3D scene explicitly labels itself illustrative and not live ephemerides.
+- The asteroid tracker opens a JPL CAD query externally; it does not render a live result set inside the application.
 
-## Known limitations — do not represent as complete
-- No live astronomy feed is active.
-- No secure login/signup/forgot-password implementation is active.
-- No push/email alerts are active.
-- The current 3D model is illustrative and not scientifically positioned.
-- Calendar entries are approximate recurring reference windows, not year-specific predictions.
+## Highest-priority implementation backlog
+
+### P0 — Establish reliable scientific data foundation
+1. Create normalized astronomy data contracts for object identity, source, retrievedAt, epoch, coordinate frame, units and uncertainty.
+2. Review provider terms and choose supported access methods for JPL Horizons, CNEOS, MPC and ESA NEOCC.
+3. Add provider adapters with caching, validation, rate-limit handling and explicit stale/error states.
+4. Keep illustrative mode separate from data-backed mode.
+
+### P1 — Complete Solar System and small-body modules
+1. Add missing dwarf planets and complete planet fact sheets.
+2. Replace fabricated/illustrative object positions in data-backed mode with timestamped ephemerides.
+3. Implement in-app asteroid/NEO search and detail presentation using a provider-approved data source.
+4. Build a real comet catalogue and orbit details.
+
+### P2 — Global observation and event system
+1. Replace recurring calendar placeholders with year-specific astronomical event records.
+2. Add location selection and timezone-aware local/UTC display.
+3. Implement visibility calculations and map.
+4. Add meteor-shower stream records, fireball reports and confirmed meteorite recovery records.
+
+### P3 — Personal workspace and alerts
+1. Connect saved-object APIs to a watchlist UI.
+2. Connect preferences APIs to settings UI.
+3. Connect alerts API to saved-event UI.
+4. Implement a scheduler and tested notification delivery before claiming 24-hour alerts.
+
+### P4 — Release quality
+1. Complete auth, email verification and password-reset end-to-end tests.
+2. Add cross-user authorization tests and security review.
+3. Test Android browsers, low-memory devices, accessibility and WebGL fallback.
+4. Add source attribution, privacy and operational documentation.
+
+## Release constraints
+- Continue only on `feature/auth-foundation` for this authorized Preview work.
+- Do not modify production database, production environment or production deployment.
+- Do not merge or publish publicly without explicit owner approval.
+- Do not describe partial prototypes or external links as completed live features.
