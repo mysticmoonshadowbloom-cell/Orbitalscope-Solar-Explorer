@@ -32,9 +32,12 @@ export default async function handler(req, res) {
           db.query(`select id, candidate_id, session_id, observed_at, ra_deg, dec_deg,
                           positional_uncertainty_arcsec, magnitude, photometric_band, coordinate_frame, equinox,
                           measurement_method, source_reference, notes, created_at
-                   from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id])
+                   from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id]),
+          db.query(`select id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,captured_at,image_format,
+                          upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,created_at
+                   from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id])
         ]);
-        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows };
+        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows };
       });
       return res.status(200).json({ ...data, private: true, schemaVersion: "discovery.v1" });
     }
