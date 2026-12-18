@@ -106,7 +106,7 @@ These are subsequent engineering and research phases. The current release is a p
 
 ## Plate-solving integration
 
-- The server-side adapter uses the Astrometry.net API login, multipart image upload, submission polling, job polling and calibration result endpoints.
+- The server-side adapter uses the Astrometry.net API login, temporary signed-URL submission, submission polling, job polling and calibration result endpoints. The Vercel API does not proxy the image bytes; Astrometry.net fetches the short-lived URL from private Preview storage.
 - Submission settings request `publicly_visible: "n"`. The image still leaves OrbitScope private storage and is sent to Astrometry.net for processing when a user starts a solve.
 - The API key is read only from `ASTROMETRY_NET_API_KEY`; it is never sent to the browser.
 - The key is not yet configured in Vercel Preview. Until it is added as an encrypted Preview-only variable, the UI correctly reports that plate solving is unavailable.
