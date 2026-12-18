@@ -85,7 +85,7 @@ export default async function handler(req, res) {
         });
         if (!row) return res.status(404).json({ error: "Candidate or observation was not found in your private workspace." });
         try {
-          const upload = await presignDiscoveryUpload(objectKey, mediaType);
+          const upload = await presignDiscoveryUpload(objectKey, mediaType, byteSize);
           return res.status(201).json({ image: row, upload });
         } catch (error) {
           await withUserTransaction(user.id, db => db.query("update discovery_images set upload_status='failed' where id=$1::uuid and user_id=$2",[row.id,user.id]));
