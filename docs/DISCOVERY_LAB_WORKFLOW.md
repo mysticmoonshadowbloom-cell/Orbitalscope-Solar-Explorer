@@ -157,6 +157,6 @@ These are subsequent engineering and research phases. The current release is a p
 - A bounded local-maximum and flux-weighted centroid detector ranks up to 250 compact sources. The TAN/TAN-SIP WCS transformation maps zero-based image pixel centres to RA/Dec; unsupported projections are rejected.
 - The user must visually identify the candidate source before saving its coordinates as an observation. Field-centre coordinates are never substituted for source coordinates.
 - The reported centroid uncertainty is a signal-to-noise/FWHM approximation only. It excludes WCS fit residuals, catalogue errors, atmospheric refraction, optical distortion, timing error, trailing, blending and other systematics. It must not be treated as final MPC-grade astrometric uncertainty.
-- Browser processing is limited to 70 MB and 16 megapixels per image for this mobile workflow. Compressed FITS, FITS cubes, 64-bit integer primary images and non-TAN projections are not supported by this stage.
+- Browser processing is limited to 50 MB and 8 megapixels per image for this mobile workflow. Compressed FITS, FITS cubes, 64-bit integer primary images and non-TAN projections are not supported by this stage.
 - The Discovery Lab can export observations with RA/Dec as an ADES PSV review draft. It does not validate the MPC submission schema, supply an observatory code or reference catalogue, or submit anything to the MPC.
 
