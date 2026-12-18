@@ -105,11 +105,11 @@ export default async function handler(req, res) {
           if (Number(head.ContentLength) !== Number(image.byte_size) || String(head.ContentType || "").toLowerCase() !== String(image.media_type).toLowerCase()) {
             throw new Error("Uploaded file size or content type does not match the upload declaration.");
           }
-          const sample = await readDiscoveryHeader(image.storage_key, image.image_format === "fits" ? 65536 : 16);
+          const sample = await readDiscoveryHeader(image.storage_key, image.image_format === "fits" ? 131072 : 16);
           let fitsHeader = {};
           if (image.image_format === "fits") {
-            fitsHeader = parseFitsHeader(sample,{headerOnly:true});
-            if (fitsHeader.headerBytes + fitsHeader.expectedDataBytes > Number(image.byte_size)) {
+            fitsHeader = parseFitsHeader(sample,{headerOnly:true,maxHeaderBytes:131072});
+            if (Number(image.byte_size) % 2880 !== 0 || fitsHeader.headerBytes + fitsHeader.expectedDataBytes > Number(image.byte_size)) {
               throw new Error("FITS pixel data is truncated or inconsistent with the declared dimensions.");
             }
           } else if (!validateRasterSignature(sample,image.image_format)) {
