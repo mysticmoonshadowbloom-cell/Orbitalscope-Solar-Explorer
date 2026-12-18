@@ -73,7 +73,7 @@ async function sky(req,res){
   const r=await fetch(u,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(30000)});
   if(!r.ok)throw new Error("JPL Horizons observer query HTTP "+r.status);
   const d=await r.json();if(d.error)throw new Error(d.error);
-  const textResult=String(d.result||"");const block=textResult.split("$SOE")[1]?.split("$EOE")[0];
+  const textResult=String(d.result||"");const marker=String.fromCharCode(36,36);const block=textResult.split(marker+"SOE")[1]?.split(marker+"EOE")[0];
   if(!block)throw new Error("JPL Horizons returned no observer ephemeris rows.");
   const rows=block.split(/\r?\n/).map(line=>{
     const m=line.match(/^\s*(\d{4}-[A-Za-z]{3}-\d{2})\s+(\d{2}:\d{2})\s+([\d.]+)\s+(?:\S+\s+)?([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)/);
