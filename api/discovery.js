@@ -249,7 +249,7 @@ export default async function handler(req, res) {
         if(!Number.isFinite(magnitudeLimit)||magnitudeLimit<5||magnitudeLimit>30) return res.status(400).json({error:"Magnitude limit must be between 5 and 30."});
         const observation=await withUserTransaction(user.id,async db=>{
           const r=await db.query(
-            "select o.id,o.candidate_id,o.session_id,o.observed_at,o.ra_deg,o.dec_deg,o.positional_uncertainty_arcsec,o.coordinate_frame,s.latitude,s.longitude,s.elevation_m from discovery_observations o join discovery_sessions s on s.id=o.session_id and s.user_id=o.user_id where o.id=$1::uuid and o.user_id=$2",
+            "select o.id,o.candidate_id,o.session_id,o.observed_at,o.ra_deg,o.dec_deg,o.positional_uncertainty_arcsec,o.coordinate_frame,s.latitude,s.longitude,s.elevation_m from discovery_observations o join discovery_sessions s on s.id=o.session_id and s.user_id=o.user_id and s.started_at<=o.observed_at and (s.ended_at is null or s.ended_at>=o.observed_at) where o.id=$1::uuid and o.user_id=$2",
             [observationId,user.id]
           );
           return r.rows[0]||null;
@@ -449,7 +449,7 @@ export default async function handler(req, res) {
         }
         const row = await withUserTransaction(user.id, async (db) => {
           const owned = await db.query(
-            "select c.id from discovery_candidates c where c.id=$1::uuid and c.user_id=$2 and ($3::uuid is null or exists(select 1 from discovery_sessions s where s.id=$3::uuid and s.user_id=$2)) and ($4::uuid is null or exists(select 1 from discovery_images i where i.id=$4::uuid and i.user_id=$2 and i.candidate_id=c.id and i.upload_status='validated' and i.captured_at=$5::timestamptz))",
+            "select c.id from discovery_candidates c where c.id=$1::uuid and c.user_id=$2 and ($3::uuid is null or exists(select 1 from discovery_sessions s where s.id=$3::uuid and s.user_id=$2 and s.started_at<=$5::timestamptz and (s.ended_at is null or s.ended_at>=$5::timestamptz))) and ($4::uuid is null or exists(select 1 from discovery_images i where i.id=$4::uuid and i.user_id=$2 and i.candidate_id=c.id and i.upload_status='validated' and i.captured_at=$5::timestamptz))",
             [candidateId,user.id,sessionId,imageId,observedAt]
           );
           if (!owned.rowCount) return null;
