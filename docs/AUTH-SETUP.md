@@ -34,3 +34,19 @@ Until those email settings are added, sign-up is allowed without enforced email 
 5. Sign out and sign in again; refresh the page to confirm session persistence.
 
 Production has not been deployed or released by this change. Keep all secrets out of GitHub and browser-side variables.
+
+
+## Authenticated workspace API
+
+All routes require a valid Better Auth session cookie. User-owned records are read and written inside a transaction that sets the PostgreSQL `app.user_id` session variable; RLS is enabled and forced on these tables.
+
+- `GET /api/workspace/preferences` — read the current user's preferences.
+- `PUT /api/workspace/preferences` — update display name, timezone and metric/imperial units.
+- `GET /api/workspace/saved-objects` — list saved solar-system objects.
+- `POST /api/workspace/saved-objects` — save or update an object (objectType, designation, label, notes).
+- `DELETE /api/workspace/saved-objects?id=<uuid>` — delete only the current user's saved object.
+- `GET /api/workspace/alerts` — list the current user's event alerts.
+- `POST /api/workspace/alerts` — create/update an alert (eventType, eventKey, leadMinutes, enabled).
+- `DELETE /api/workspace/alerts?id=<uuid>` — delete only the current user's alert.
+
+The routes return 401 when there is no authenticated session. The SQL migration must be applied before using them.
