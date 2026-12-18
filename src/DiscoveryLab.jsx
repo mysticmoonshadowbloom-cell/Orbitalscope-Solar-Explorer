@@ -72,7 +72,7 @@ export default function DiscoveryLab() {
     setBusy(true);setError("");
     try {
       const result=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"download-image",imageId:image.id})});
-      window.open(result.url,"_blank","noopener,noreferrer");
+      window.location.assign(result.url);
     } catch(err) { setError(err.message); }
     finally { setBusy(false); }
   }
