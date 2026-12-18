@@ -94,9 +94,9 @@ export default function DiscoveryLab() {
       const frames=[];
       for(let i=0;i<3;i++) {
         const bitmap=await createImageBitmap(frameFiles[i]);
-        const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+        const canvas=document.createElement("canvas");const scale=Math.min(1,2048/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
         const context=canvas.getContext("2d",{willReadFrequently:true});
-        context.drawImage(bitmap,0,0);bitmap.close?.();
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
         frames.push({width:canvas.width,height:canvas.height,data:context.getImageData(0,0,canvas.width,canvas.height).data,observedAt:new Date(frameTimes[i]).toISOString()});
       }
       const result=detectMovingSources(frames);
@@ -198,7 +198,7 @@ export default function DiscoveryLab() {
     <form className="discovery-card discovery-evidence" onSubmit={uploadEvidence}>
       <div className="discovery-card-head"><div><small>STEP 04 · EVIDENCE INTAKE</small><h3>Upload observation image</h3></div><span>Private storage</span></div>
       <p className="discovery-muted">Accepted: FITS / FIT / FTS, PNG, JPEG and WebP. Maximum 100 MB per image. FITS headers are checked server-side before the image is marked validated.</p>
-      <label>Evidence file<input key={evidenceInputKey} required type="file" accept=".fits,.fit,.fts,.fz,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/fits" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)}/></label>
+      <label>Evidence file<input key={evidenceInputKey} required type="file" accept=".fits,.fits.fz,.fit,.fts,.fz,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp,application/fits" onChange={e=>setEvidenceFile(e.target.files?.[0]||null)}/></label>
       <div className="discovery-two"><label>Link to candidate (optional)<select value={evidenceCandidate} onChange={e=>setEvidenceCandidate(e.target.value)}><option value="">No candidate association</option>{data.candidates.map(c=><option key={c.id} value={c.id}>{c.provisional_name}</option>)}</select></label><label>Capture time (optional)<input type="datetime-local" value={evidenceCapturedAt} onChange={e=>setEvidenceCapturedAt(e.target.value)}/></label></div>
       <button disabled={uploading||!evidenceFile}>{uploading?"Uploading and validating…":"Upload private evidence"}</button>
       <small className="discovery-muted">A SHA-256 checksum is calculated in your browser and stored with the evidence metadata. Upload bytes go directly to the private Neon Preview bucket.</small>
