@@ -50,6 +50,14 @@
 | Accessibility and mobile performance | Needs testing | Responsive CSS exists; no formal accessibility, low-end Android or WebGL fallback test evidence. |
 | Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
 
+
+## Astronomy data contract implementation — 2026-12-18
+- Added `lib/astronomy-contract.js` with a shared, backward-compatible response wrapper: `schemaVersion`, `provenance` (provider, endpoint, retrieval timestamp and attribution), and `measurementContext` (temporal basis, epoch, coordinate frame, units, uncertainty statement and limitations).
+- Applied the contract to the JPL SBDB comet catalogue, CNEOS fireball records, NASA meteorite landings and JPL Horizons vectors through the consolidated `api/data.js` dispatcher.
+- Applied the contract to NASA NeoWs and NASA Exoplanet Archive responses.
+- Existing top-level fields such as `source`, `sourceUrl`, `fetchedAt`, `items`, and Horizons result fields remain available for current UI compatibility.
+- This is a code implementation only. Live response shape, Vercel rewrite behavior and build status remain unverified until the queued Preview deployment completes.
+
 ## Deployment-limit remediation
 - Vercel Hobby permits at most 12 Serverless Functions per deployment. The initial 14 API route files exceeded this limit.
 - Consolidated comet, fireball, meteorite and JPL Horizons handlers into `api/data.js`; `vercel.json` rewrites preserve the original client-facing endpoint paths. Removed the four individual function files, reducing the API function count from 14 to 11.
