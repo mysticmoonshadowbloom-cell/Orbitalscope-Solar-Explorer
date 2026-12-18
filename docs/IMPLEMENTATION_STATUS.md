@@ -199,5 +199,5 @@
 - Added four Node.js built-in unit tests covering accepted/rejected SPK IDs, parsed position/velocity fields, and malformed/missing ephemeris blocks.
 - Updated GitHub Actions to run `pnpm test` before `pnpm run build`.
 - Added open hyperbolic conic rendering for comet solutions with eccentricity >= 1 and a valid perihelion distance; elliptical comet solutions remain closed paths. This avoids drawing a false closed ellipse for hyperbolic objects.
-- Latest successful CI run: GitHub Actions run #243; unit tests and Vite build both passed on commit `bef826a`. Additional conic-orbit UI refinements are committed after that run and are awaiting the next CI pass.
+- Latest successful CI run: GitHub Actions run #251; all four unit tests and the Vite build passed on commit `c653b3f` after the hyperbolic-orbit refinements.
 - JPL vector parsing uses `CSV_FORMAT=YES`, `VEC_TABLE=2`, Ecliptic J2000, heliocentric centre 500@10, AU and AU/day. See the official JPL Horizons API reference.
