@@ -400,6 +400,15 @@ export default function DiscoveryLab() {
         const metrics=angularTrackMetrics(candidateObservations);
         if(metrics.pairs.length===0)return null;
         const fit=fitLinearApparentMotion(candidateObservations);
+        const observationIds=new Set(candidateObservations.map(o=>o.id));
+        const recurringMatches=Object.values(data.matches.filter(m=>m.observation_id&&observationIds.has(m.observation_id)&&m.catalogue==="NASA/JPL SB Ident target"&&m.matched_designation).reduce((acc,m)=>{
+          const key=m.matched_designation;
+          if(!acc[key])acc[key]={designation:key,observations:new Set(),separations:[],statuses:[]};
+          acc[key].observations.add(m.observation_id);
+          if(m.angular_separation_arcsec!=null)acc[key].separations.push(Number(m.angular_separation_arcsec));
+          acc[key].statuses.push(m.match_status);
+          return acc;
+        },{})).filter(m=>m.observations.size>=2).sort((a,b)=>b.observations.size-a.observations.size);
         const last=metrics.pairs[metrics.pairs.length-1];
         return <article className="discovery-motion-results" key={"track-"+candidate.id}>
           <b>{candidate.provisional_name||"Candidate"} · provisional angular motion</b>
@@ -407,6 +416,11 @@ export default function DiscoveryLab() {
           <span>Latest interval: {last.separationArcsec.toFixed(3)}″ over {(last.elapsedSeconds/60).toFixed(2)} min</span>
           <span>Apparent rate: {last.rateArcsecPerMinute.toFixed(3)}″/min · position angle {last.positionAngleDeg.toFixed(1)}°</span>
           <span>{last.combinedCentroidUncertaintyArcsec==null?"Combined centroid uncertainty unavailable":"Combined centroid-only uncertainty "+last.combinedCentroidUncertaintyArcsec.toFixed(3)+"″"}</span>
+          {recurringMatches.length>0&&<div className="discovery-track">
+            <b>Repeated JPL predicted objects across exposures</b>
+            {recurringMatches.map(match=><span key={match.designation}>{match.designation} · {match.observations.size} separate exposures · {match.statuses.filter(x=>x==="possible_match").length} within provisional tolerance · separations {match.separations.map(x=>x.toFixed(2)+"″").join(", ")}</span>)}
+            <small>Repeated catalogue association is a stronger screening clue, not confirmation. Review each exposure, timing, observer coordinates and full error budget independently.</small>
+          </div>}
           {fit.status==="preliminary_linear_fit"&&<div className="discovery-track">
             <b>Orbit-fitting preparation · weighted linear sky-plane fit</b>
             <span>East {fit.eastRateArcsecPerMinute.toFixed(4)}″/min · North {fit.northRateArcsecPerMinute.toFixed(4)}″/min</span>
