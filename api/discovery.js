@@ -111,6 +111,33 @@ export default async function handler(req, res) {
         });
         return res.status(201).json({ session: row });
       }
+
+      if (action === "review") {
+        const candidateId = String(body.candidateId || "");
+        const reviewStatus = String(body.reviewStatus || "");
+        const allowed = ["needs_more_data", "false_positive", "known_object", "ready_for_external_review"];
+        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || !allowed.includes(reviewStatus)) {
+          return res.status(400).json({ error: "Valid candidateId and reviewStatus are required" });
+        }
+        const candidateStatus = {
+          needs_more_data: "follow_up_required",
+          false_positive: "false_positive",
+          known_object: "known_object",
+          ready_for_external_review: "unmatched_candidate"
+        }[reviewStatus];
+        const result = await withUserTransaction(user.id, async (db) => {
+          const owned = await db.query("select id from discovery_candidates where id = $1::uuid and user_id = $2", [candidateId, user.id]);
+          if (!owned.rowCount) return null;
+          const review = await db.query(
+            "insert into discovery_reviews (user_id,candidate_id,review_status,review_notes) values ($1,$2,$3,$4) returning id,review_status,review_notes,created_at",
+            [user.id,candidateId,reviewStatus,String(body.reviewNotes || "").slice(0,2000)||null]
+          );
+          await db.query("update discovery_candidates set status = $1, updated_at = now() where id = $2::uuid and user_id = $3", [candidateStatus,candidateId,user.id]);
+          return review.rows[0];
+        });
+        if (!result) return res.status(404).json({ error: "Candidate not found in your private workspace" });
+        return res.status(201).json({ review: result, candidateStatus });
+      }
       return res.status(400).json({ error: "Unknown discovery action" });
     }
 
