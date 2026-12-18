@@ -129,3 +129,8 @@ These are subsequent engineering and research phases. The current release is a p
 - Orbit fitting and covariance propagation.
 - Dedicated all-sky meteor video processing and multi-station trajectory reconstruction.
 - ADES validation and official MPC submission workflow.
+
+
+- The evidence validator records the storage ETag and checks it again before private download and plate-solving, so an object overwritten after validation is rejected for those operations.
+- The mobile screening panel downsamples each raster frame to a maximum 2048-pixel side before analysis; reported coordinates are on that resampled pixel grid.
+- The raster screen is optimized for compact bright point-source tracks. It does not automatically classify diffuse comet comae or tails.
