@@ -2,6 +2,7 @@ import { getAuthenticatedUser, withUserTransaction } from "../lib/user-db.js";
 import { createHash, randomUUID } from "node:crypto";
 import { detectImageFormat, parseFitsHeader, validateRasterSignature } from "../lib/discovery-image.js";
 import { validateTANWcs } from "../lib/discovery-astrometry.js";
+import { rankPredictedMatches } from "../lib/discovery-jpl-match.js";
 import { discoveryBucket, presignDiscoveryUpload, inspectDiscoveryObject, readDiscoveryHeader, presignDiscoveryDownload } from "../lib/discovery-storage.js";
 
 const jsonBody = (body) => typeof body === "string" ? JSON.parse(body) : body || {};
@@ -37,7 +38,7 @@ export default async function handler(req, res) {
           db.query(`select id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,captured_at,image_format,
                           upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_job_id,plate_solve_result,wcs_header,wcs_downloaded_at,created_at
                    from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id]),
-          db.query(`select id,candidate_id,catalogue,matched_designation,angular_separation_arcsec,match_status,queried_at,response_metadata
+          db.query(`select id,candidate_id,observation_id,catalogue,matched_designation,angular_separation_arcsec,match_status,queried_at,response_metadata
                    from discovery_matches where user_id=$1 order by queried_at desc limit 200`,[user.id])
         ]);
         return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows, matches: matches.rows, plateSolveConfigured: Boolean(process.env.ASTROMETRY_NET_API_KEY) };
@@ -240,6 +241,99 @@ export default async function handler(req, res) {
         return res.status(200).json({status:"solving",jobId});
       }
 
+
+      if (action === "target-crossmatch") {
+        const observationId=String(body.observationId||"");
+        const magnitudeLimit=body.magnitudeLimit==null||body.magnitudeLimit===""?22:Number(body.magnitudeLimit);
+        if(!/^[0-9a-f-]{36}$/i.test(observationId)) return res.status(400).json({error:"Valid observationId is required."});
+        if(!Number.isFinite(magnitudeLimit)||magnitudeLimit<5||magnitudeLimit>30) return res.status(400).json({error:"Magnitude limit must be between 5 and 30."});
+        const observation=await withUserTransaction(user.id,async db=>{
+          const r=await db.query(
+            "select o.id,o.candidate_id,o.session_id,o.observed_at,o.ra_deg,o.dec_deg,o.positional_uncertainty_arcsec,o.coordinate_frame,s.latitude,s.longitude,s.elevation_m from discovery_observations o join discovery_sessions s on s.id=o.session_id and s.user_id=o.user_id where o.id=$1::uuid and o.user_id=$2",
+            [observationId,user.id]
+          );
+          return r.rows[0]||null;
+        });
+        if(!observation) return res.status(404).json({error:"Observation or its linked observing session was not found."});
+        if(observation.ra_deg==null||observation.dec_deg==null) return res.status(409).json({error:"This observation has no measured RA/Dec."});
+        if(observation.coordinate_frame!=="ICRS") return res.status(409).json({error:"Per-target JPL matching currently requires ICRS coordinates. FK5/apparent/unspecified frames need a documented frame conversion before comparison."});
+        const latitude=Number(observation.latitude),longitude=Number(observation.longitude),altitudeM=observation.elevation_m==null?0:Number(observation.elevation_m);
+        if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180||!Number.isFinite(altitudeM)||altitudeM < -500||altitudeM>10000) return res.status(409).json({error:"The linked observing session has missing or invalid geodetic site coordinates."});
+        const observedAt=new Date(observation.observed_at),ra=Number(observation.ra_deg),dec=Number(observation.dec_deg);
+        const sex=(value,isRa=false)=>{
+          const sign=value<0?"M":"",absolute=Math.abs(value),total=isRa?absolute/15:absolute;
+          const h=Math.floor(total),m=Math.floor((total-h)*60),sec=((total-h)*60-m)*60;
+          return sign+String(h).padStart(2,"0")+"-"+String(m).padStart(2,"0")+"-"+sec.toFixed(2).padStart(5,"0");
+        };
+        const obsTime=observedAt.toISOString().replace("T","_").replace(/\\.\\d{3}Z$/,"");
+        const searchHalfWidthDeg=0.05;
+        const raHalfWidth=Math.min(10,searchHalfWidthDeg/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),0.1));
+        const paramsFor=kind=>{
+          const q=new URLSearchParams({
+            "sb-kind":kind,lat:String(latitude),lon:String(longitude),alt:String(altitudeM/1000),
+            "obs-time":obsTime,"fov-ra-center":sex(ra,true),"fov-dec-center":sex(dec),
+            "fov-ra-hwidth":String(raHalfWidth),"fov-dec-hwidth":String(searchHalfWidthDeg),
+            "vmag-lim":String(magnitudeLimit),"mag-required":"true","two-pass":"true",
+            "suppress-first-pass":"true","req-elem":"false"
+          });
+          return "https://ssd-api.jpl.nasa.gov/sb_ident.api?"+q.toString();
+        };
+        const [asteroids,comets]=await Promise.all(["a","c"].map(async kind=>{
+          const response=await fetch(paramsFor(kind),{signal:AbortSignal.timeout(60000)});
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.error) throw new Error("JPL target query failed ("+response.status+"): "+String(payload.error||"service unavailable").slice(0,220));
+          if(payload.signature?.version!=="1.1") throw new Error("Unsupported JPL SB Ident response version: "+String(payload.signature?.version||"missing"));
+          const fields=payload.fields_second||[],rows=payload.data_second_pass||[];
+          if(!fields.length) throw new Error("JPL response omitted the high-fidelity second-pass fields.");
+          const index=Object.fromEntries(fields.map((field,i)=>[field,i]));
+          const required=["Object name","Astrometric RA (hh:mm:ss)",'Astrometric Dec (dd mm\'ss")'];
+          if(required.some(field=>index[field]===undefined)) throw new Error("JPL response schema changed; required astrometric fields are missing.");
+          return {
+            kind,version:payload.signature.version,source:payload.signature.source||"NASA/JPL Small-Body Identification API",
+            observer:payload.observer||null,
+            objects:rows.map(row=>({
+              designation:row[index["Object name"]]||"Unlabelled catalogue object",
+              ra:row[index["Astrometric RA (hh:mm:ss)"]]||null,
+              dec:row[index['Astrometric Dec (dd mm\'ss")']]||null,
+              visualMagnitude:Number(row[index["Visual magnitude (V)"]]),
+              raRateDegPerSec:Number(row[index["RA rate (deg/s)"]]),
+              decRateDegPerSec:Number(row[index["Dec rate (deg/s)"]])
+            })).filter(x=>x.ra&&x.dec)
+          };
+        }));
+        const all=[...asteroids.objects.map(x=>({...x,kind:"asteroid"})),...comets.objects.map(x=>({...x,kind:"comet"}))];
+        const ranked=rankPredictedMatches({raDeg:ra,decDeg:dec,uncertaintyArcsec:observation.positional_uncertainty_arcsec,objects:all});
+        const nearby=ranked.matches.filter(x=>x.separationArcsec<=searchHalfWidthDeg*3600*Math.SQRT2).slice(0,100);
+        const result={
+          observationId,provider:"NASA/JPL Small-Body Identification API",apiVersion:"1.1",
+          queriedAt:new Date().toISOString(),observationTime:observedAt.toISOString(),
+          measuredPosition:{raDeg:ra,decDeg:dec,coordinateFrame:observation.coordinate_frame,centroidUncertaintyArcsec:observation.positional_uncertainty_arcsec},
+          observer:{latitude,longitude,altitudeM},magnitudeLimit,searchHalfWidthDeg,
+          provisionalToleranceArcsec:ranked.toleranceArcsec,
+          asteroids:nearby.filter(x=>x.kind==="asteroid"),comets:nearby.filter(x=>x.kind==="comet"),
+          method:"two-pass high-fidelity JPL SB Ident prediction queried around the individual measured ICRS target coordinate and exact observation time",
+          caveat:"Possible matches are screening candidates only. The tolerance includes a 5-arcsecond minimum or 3× the supplied centroid-only uncertainty (capped at 60 arcseconds); it does not include WCS residuals, reference-catalogue errors, optical distortion, timing error or other systematics. No object is automatically confirmed."
+        };
+        await withUserTransaction(user.id,async db=>{
+          await db.query("delete from discovery_matches where observation_id=$1::uuid and user_id=$2 and catalogue='NASA/JPL SB Ident target' ",[observationId,user.id]);
+          const matched=[...result.asteroids,...result.comets];
+          if(!matched.some(x=>x.provisionalStatus==="possible_match")){
+            await db.query(
+              "insert into discovery_matches (user_id,candidate_id,observation_id,catalogue,match_status,response_metadata) values ($1,$2,$3::uuid,'NASA/JPL SB Ident target','no_match',$4::jsonb)",
+              [user.id,observation.candidate_id,observationId,JSON.stringify({queriedAt:result.queriedAt,observationTime:result.observationTime,measuredPosition:result.measuredPosition,searchHalfWidthDeg,provisionalToleranceArcsec:ranked.toleranceArcsec,method:result.method,caveat:result.caveat,nearbyUnreviewed:matched.length})]
+            );
+          }
+          for(const match of matched){
+            await db.query(
+              "insert into discovery_matches (user_id,candidate_id,observation_id,catalogue,matched_designation,angular_separation_arcsec,match_status,response_metadata) values ($1,$2,$3::uuid,'NASA/JPL SB Ident target',$4,$5,$6,$7::jsonb)",
+              [user.id,observation.candidate_id,observationId,match.designation,match.separationArcsec,match.provisionalStatus,
+                JSON.stringify({kind:match.kind,predictedRaDeg:match.predictedRaDeg,predictedDecDeg:match.predictedDecDeg,ra:match.ra,dec:match.dec,visualMagnitude:Number.isFinite(match.visualMagnitude)?match.visualMagnitude:null,raRateDegPerSec:Number.isFinite(match.raRateDegPerSec)?match.raRateDegPerSec:null,decRateDegPerSec:Number.isFinite(match.decRateDegPerSec)?match.decRateDegPerSec:null,queriedAt:result.queriedAt,observationTime:result.observationTime,provisionalToleranceArcsec:ranked.toleranceArcsec,apiVersion:"1.1",caveat:result.caveat})]
+            );
+          }
+        });
+        return res.status(200).json(result);
+      }
+
       if (action === "catalogue-crossmatch") {
         const imageId=String(body.imageId||"");
         const latitude=Number(body.latitude),longitude=Number(body.longitude),altitudeM=body.altitudeM==null||body.altitudeM===""?0:Number(body.altitudeM);
@@ -339,8 +433,9 @@ export default async function handler(req, res) {
       if (action === "observation") {
         const candidateId = String(body.candidateId || "");
         const sessionId = body.sessionId ? String(body.sessionId) : null;
+        const imageId = body.imageId ? String(body.imageId) : null;
         const observedAt = isoDate(body.observedAt);
-        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || (sessionId && !/^[0-9a-f-]{36}$/i.test(sessionId)) || !observedAt) return res.status(400).json({ error: "Valid candidateId and observedAt are required" });
+        if (!/^[0-9a-f-]{36}$/i.test(candidateId) || (sessionId && !/^[0-9a-f-]{36}$/i.test(sessionId)) || (imageId && !/^[0-9a-f-]{36}$/i.test(imageId)) || !observedAt) return res.status(400).json({ error: "Valid candidateId, sessionId and observedAt are required" });
         const optionalNumber = (value) => value === "" || value === null || value === undefined ? null : Number(value);
         const ra = optionalNumber(body.raDeg), dec = optionalNumber(body.decDeg), uncertainty = optionalNumber(body.uncertaintyArcsec), magnitude = optionalNumber(body.magnitude);
         const coordinateFrame = ["ICRS","FK5","apparent","unspecified"].includes(body.coordinateFrame) ? body.coordinateFrame : "unspecified";
@@ -353,7 +448,10 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: "Check RA (0–360°), Dec (−90–90°), uncertainty and magnitude values" });
         }
         const row = await withUserTransaction(user.id, async (db) => {
-          const owned = await db.query("select id from discovery_candidates c where c.id = $1::uuid and c.user_id = $2 and ($3::uuid is null or exists (select 1 from discovery_sessions s where s.id = $3::uuid and s.user_id = $2))", [candidateId, user.id, sessionId]);
+          const owned = await db.query(
+            "select c.id from discovery_candidates c where c.id=$1::uuid and c.user_id=$2 and ($3::uuid is null or exists(select 1 from discovery_sessions s where s.id=$3::uuid and s.user_id=$2)) and ($4::uuid is null or exists(select 1 from discovery_images i where i.id=$4::uuid and i.user_id=$2 and i.candidate_id=c.id and i.upload_status='validated' and i.captured_at=$5::timestamptz))",
+            [candidateId,user.id,sessionId,imageId,observedAt]
+          );
           if (!owned.rowCount) return null;
           const result = await db.query(
             `insert into discovery_observations
@@ -363,6 +461,7 @@ export default async function handler(req, res) {
             [user.id,candidateId,sessionId,observedAt,ra,dec,uncertainty,magnitude,String(body.band || "").slice(0,20)||null,coordinateFrame,equinox,
              String(body.method || "manual").slice(0,60),String(body.sourceReference || "").slice(0,500)||null,String(body.notes || "").slice(0,2000)||null]
           );
+          if(imageId) await db.query("update discovery_images set observation_id=$1::uuid where id=$2::uuid and user_id=$3",[result.rows[0].id,imageId,user.id]);
           await db.query("update discovery_candidates set updated_at = now(), status = case when status = 'detected' then 'awaiting_review' else status end where id = $1::uuid and user_id = $2", [candidateId,user.id]);
           return result.rows[0];
         });
