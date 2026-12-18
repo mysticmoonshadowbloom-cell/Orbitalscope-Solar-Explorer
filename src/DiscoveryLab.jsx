@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
 
+const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
-const blankSession = { sessionName: "", siteName: "", latitude: "", longitude: "", elevationM: "", instrument: "", camera: "", startedAt: new Date().toISOString().slice(0,16) };
-const blankObservation = { observedAt: new Date().toISOString().slice(0,16), raDeg: "", decDeg: "", uncertaintyArcsec: "", magnitude: "", band: "", method: "manual", sourceReference: "", notes: "" };
+const blankSession = { sessionName: "", siteName: "", latitude: "", longitude: "", elevationM: "", instrument: "", camera: "", startedAt: localInputNow() };
+const blankObservation = { observedAt: localInputNow(), raDeg: "", decDeg: "", uncertaintyArcsec: "", magnitude: "", band: "", coordinateFrame: "unspecified", equinox: "", method: "manual", sourceReference: "", notes: "" };
 const fmt = (value) => value ? new Date(value).toLocaleString() : "Not recorded";
 async function request(url, options = {}) {
   const response = await fetch(url, { headers: { "Content-Type": "application/json" }, ...options });
@@ -94,6 +95,7 @@ export default function DiscoveryLab() {
         <div className="discovery-two"><label>RA (degrees)<input type="number" min="0" max="359.999999" step="any" value={observation.raDeg} onChange={e=>setObservation({...observation,raDeg:e.target.value})} placeholder="0–360"/></label><label>Dec (degrees)<input type="number" min="-90" max="90" step="any" value={observation.decDeg} onChange={e=>setObservation({...observation,decDeg:e.target.value})} placeholder="−90–90"/></label></div>
         <div className="discovery-two"><label>Position uncertainty (arcsec)<input type="number" min="0" step="any" value={observation.uncertaintyArcsec} onChange={e=>setObservation({...observation,uncertaintyArcsec:e.target.value})} placeholder="e.g. 0.8"/></label><label>Magnitude<input type="number" step="any" value={observation.magnitude} onChange={e=>setObservation({...observation,magnitude:e.target.value})} placeholder="Apparent magnitude"/></label></div>
         <label>Photometric band<input value={observation.band} onChange={e=>setObservation({...observation,band:e.target.value})} placeholder="e.g. V, R, clear"/></label>
+        <div className="discovery-two"><label>Celestial reference frame<select value={observation.coordinateFrame} onChange={e=>setObservation({...observation,coordinateFrame:e.target.value})}><option value="unspecified">Unspecified — verify source</option><option value="ICRS">ICRS</option><option value="FK5">FK5</option><option value="apparent">Apparent / topocentric</option></select></label><label>Equinox / epoch<input value={observation.equinox} onChange={e=>setObservation({...observation,equinox:e.target.value})} placeholder="e.g. J2000.0"/></label></div>
         <label>Measurement method<select value={observation.method} onChange={e=>setObservation({...observation,method:e.target.value})}><option value="manual">Manual measurement</option><option value="plate-solved">Plate-solved image</option><option value="survey-catalogue">Survey catalogue</option><option value="collaborator">Collaborator measurement</option></select></label>
         <label>Source reference<input value={observation.sourceReference} onChange={e=>setObservation({...observation,sourceReference:e.target.value})} placeholder="Dataset, image ID or source URL"/></label>
         <label>Measurement notes<textarea rows="2" value={observation.notes} onChange={e=>setObservation({...observation,notes:e.target.value})}/></label>
@@ -120,7 +122,7 @@ export default function DiscoveryLab() {
     </section>
     <section className="discovery-card discovery-register">
       <div className="discovery-card-head"><div><small>EVIDENCE LOG</small><h3>Recent measurements</h3></div></div>
-      {data.observations.slice(0,30).map(o=><article className="discovery-measurement" key={o.id}><b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b><span>{fmt(o.observed_at)}</span><span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(6)+"°, "+o.dec_deg.toFixed(6)+"°"}</span><span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec"}</span></article>)}
+      {data.observations.slice(0,30).map(o=><article className="discovery-measurement" key={o.id}><b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b><span>{fmt(o.observed_at)}</span><span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(6)+"°, "+o.dec_deg.toFixed(6)+"°"}</span><span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec"}</span><span>{o.coordinate_frame||"unspecified"} · {o.equinox||"equinox not recorded"}</span></article>)}
       {data.observations.length===0&&<p className="discovery-muted">Measurements will appear here after the first observation is saved.</p>}
     </section>
     <footer className="discovery-footer">Coordinates use degrees in the ICRS/J2000-compatible entry convention only when the observer's source supports that frame. Record the actual reference frame in notes until frame-aware astrometry import is implemented. Never submit these manually entered records to the MPC as validated astrometry without independent quality review.</footer>
