@@ -3,7 +3,7 @@ const deg=value=>value*180/Math.PI;
 
 export function angularTrackMetrics(observations){
   const rows=(observations||[])
-    .filter(o=>o.ra_deg!==null&&o.ra_deg!==undefined&&o.dec_deg!==null&&o.dec_deg!==undefined&&Number.isFinite(Number(o.ra_deg))&&Number.isFinite(Number(o.dec_deg))&&Number.isFinite(Date.parse(o.observed_at)))
+    .filter(o=>o.ra_deg!==null&&o.ra_deg!==undefined&&o.dec_deg!==null&&o.dec_deg!==undefined&&Number.isFinite(Number(o.ra_deg))&&Number(o.ra_deg)>=0&&Number(o.ra_deg)<360&&Number.isFinite(Number(o.dec_deg))&&Number(o.dec_deg)>=-90&&Number(o.dec_deg)<=90&&Number.isFinite(Date.parse(o.observed_at)))
     .slice()
     .sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at));
   const pairs=[];
@@ -20,9 +20,9 @@ export function angularTrackMetrics(observations){
     const y=Math.sin(dra)*Math.cos(dec2);
     const x=Math.cos(dec1)*Math.sin(dec2)-Math.sin(dec1)*Math.cos(dec2)*Math.cos(dra);
     const positionAngle=(deg(Math.atan2(y,x))+360)%360;
-    const uncertaintyA=Number(a.positional_uncertainty_arcsec);
-    const uncertaintyB=Number(b.positional_uncertainty_arcsec);
-    const combinedUncertainty=Number.isFinite(uncertaintyA)&&Number.isFinite(uncertaintyB)
+    const uncertaintyA=a.positional_uncertainty_arcsec==null?null:Number(a.positional_uncertainty_arcsec);
+    const uncertaintyB=b.positional_uncertainty_arcsec==null?null:Number(b.positional_uncertainty_arcsec);
+    const combinedUncertainty=uncertaintyA!==null&&uncertaintyB!==null&&Number.isFinite(uncertaintyA)&&Number.isFinite(uncertaintyB)&&uncertaintyA>=0&&uncertaintyB>=0
       ?Math.hypot(uncertaintyA,uncertaintyB):null;
     pairs.push({
       from:a,to:b,elapsedSeconds:dt,separationArcsec:separation,
@@ -45,22 +45,27 @@ export function fitLinearApparentMotion(observations){
   const points=rows.map(o=>{
     const ra=rad(Number(o.ra_deg)),dec=rad(Number(o.dec_deg));
     const dra=((ra-ra0+Math.PI*3)%(2*Math.PI))-Math.PI;
-    const x=deg(dra*Math.cos(dec0))*3600;
-    const y=deg(dec-dec0)*3600;
+    const denominator=Math.sin(dec0)*Math.sin(dec)+Math.cos(dec0)*Math.cos(dec)*Math.cos(dra);
+    if(!Number.isFinite(denominator)||denominator<=0)return null;
+    const xi=Math.cos(dec)*Math.sin(dra)/denominator;
+    const eta=(Math.cos(dec0)*Math.sin(dec)-Math.sin(dec0)*Math.cos(dec)*Math.cos(dra))/denominator;
+    const x=deg(xi)*3600;
+    const y=deg(eta)*3600;
     const t=(Date.parse(o.observed_at)-t0)/60000;
     const uncertainty=o.positional_uncertainty_arcsec==null?null:Number(o.positional_uncertainty_arcsec);
-    return {x,y,t,weight:uncertainty!=null&&Number.isFinite(uncertainty)&&uncertainty>0?1/(uncertainty*uncertainty):1};
+    const weight=uncertainty!=null&&Number.isFinite(uncertainty)&&uncertainty>0?Math.min(1e12,1/(uncertainty*uncertainty)):1;
+    return {x,y,t,weight};
   });
+  if(points.some(point=>point===null))return {status:"outside_tangent_hemisphere",count:rows.length};
   const fitAxis=key=>{
-    const sw=points.reduce((s,p)=>s+p.weight,0);
-    const st=points.reduce((s,p)=>s+p.weight*p.t,0);
-    const sy=points.reduce((s,p)=>s+p.weight*p[key],0);
-    const stt=points.reduce((s,p)=>s+p.weight*p.t*p.t,0);
-    const sty=points.reduce((s,p)=>s+p.weight*p.t*p[key],0);
-    const den=sw*stt-st*st;
-    if(Math.abs(den)<1e-12)throw new Error("Observation times do not provide a usable time baseline.");
-    const slope=(sw*sty-st*sy)/den;
-    const intercept=(sy-slope*st)/sw;
+    const sw=points.reduce((sum,p)=>sum+p.weight,0);
+    const meanT=points.reduce((sum,p)=>sum+p.weight*p.t,0)/sw;
+    const meanY=points.reduce((sum,p)=>sum+p.weight*p[key],0)/sw;
+    const denominator=points.reduce((sum,p)=>sum+p.weight*(p.t-meanT)**2,0);
+    if(!Number.isFinite(denominator)||denominator<=1e-12)throw new Error("Observation times do not provide a usable time baseline.");
+    const numerator=points.reduce((sum,p)=>sum+p.weight*(p.t-meanT)*(p[key]-meanY),0);
+    const slope=numerator/denominator;
+    const intercept=meanY-slope*meanT;
     return {slope,intercept};
   };
   const fx=fitAxis("x"),fy=fitAxis("y");
@@ -74,6 +79,6 @@ export function fitLinearApparentMotion(observations){
     eastRateArcsecPerMinute:fx.slope,northRateArcsecPerMinute:fy.slope,
     angularRateArcsecPerMinute:rate,positionAngleDeg,rmsResidualArcsec:rmsArcsec,
     residualsArcsec:residuals,
-    caveat:"Weighted linear tangent-plane fit only. It is not a Keplerian orbit, does not model parallax, topocentric observer motion, light time, gravitational perturbations or acceleration, and is not suitable for MPC submission."
+    caveat:"Weighted linear gnomonic tangent-plane fit only. It is not a Keplerian orbit, does not model parallax, topocentric observer motion, light time, gravitational perturbations or acceleration, and is not suitable for MPC submission."
   };
 }
