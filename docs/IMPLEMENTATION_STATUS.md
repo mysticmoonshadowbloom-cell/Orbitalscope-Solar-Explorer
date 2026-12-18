@@ -231,3 +231,9 @@
 - Each observation needs a UTC timestamp, reference frame/epoch, measurement method and uncertainty before it can be treated as validated astrometry.
 - A single station's meteor observation cannot determine a reliable 3D atmospheric trajectory. Multi-station calibration and triangulation are required.
 - A possible meteorite fall area must be expressed with uncertainty, not as an exact recovery pin.
+
+
+- Follow-up implementation added an observing-session form and private review-history action. The review UI cannot assign MPC-processed or officially-designated states.
+- Added `docs/DISCOVERY_LAB_WORKFLOW.md` documenting observation contracts, candidate-state guardrails, asteroid/comet processing, meteor triangulation, security and remaining implementation phases.
+- Latest code is committed on `feature/auth-foundation`. Vercel currently has no Preview deployment record for the latest commit; the repository's Vercel status check reports a build-rate-limit/upgrade URL. Do not treat the latest source as deployed.
+- The successful GitHub Actions build was for the earlier foundation commit before the final session/review UI refinements. The latest refinements still need a fresh CI run and Preview smoke test.
