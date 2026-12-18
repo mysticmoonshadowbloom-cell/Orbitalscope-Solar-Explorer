@@ -1,4 +1,5 @@
 import { withAstronomyContract } from "../lib/astronomy-contract.js";
+import { isValidSmallBodySpkId, parseHorizonsVectorRows } from "../lib/horizons-vectors.js";
 const BODIES={mercury:"199",venus:"299",earth:"399",mars:"499",jupiter:"599",saturn:"699",uranus:"799",neptune:"899",pluto:"999"};
 const json=(res,status,data,cache="s-maxage=300")=>{res.setHeader("Cache-Control",cache);return res.status(status).json(data);};
 const bounded=(value,fallback,min,max)=>Math.max(min,Math.min(max,Number.parseInt(value||String(fallback),10)||fallback));
@@ -89,7 +90,7 @@ async function sky(req,res){
 
 async function smallBodyVectors(req,res){
   const spkid=String(req.query?.spkid||"").trim();
-  if(!/^\d{6,10}$/.test(spkid))return json(res,400,{error:"A valid JPL small-body SPK ID is required."});
+  if(!isValidSmallBodySpkId(spkid))return json(res,400,{error:"A valid JPL small-body SPK ID is required."});
   const start=new Date();
   start.setUTCSeconds(0,0);
   const stop=new Date(start.getTime()+24*3600000);
@@ -101,16 +102,7 @@ async function smallBodyVectors(req,res){
   if(!r.ok)throw new Error("JPL Horizons small-body vectors HTTP "+r.status);
   const d=await r.json();
   if(d.error)throw new Error(d.error);
-  const result=String(d.result||"");
-  const marker=String.fromCharCode(36,36);
-  const block=result.split(marker+"SOE")[1]?.split(marker+"EOE")[0];
-  if(!block)throw new Error("JPL Horizons returned no vector rows for this object.");
-  const rows=block.split(/\r?\n/).map(line=>{
-    const m=line.match(/^\s*([0-9.]+)\s*=\s*(.+?),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+),\s*([-+0-9.Ee]+)/);
-    if(!m)return null;
-    return {jdTdb:Number(m[1]),dateTdb:m[2].trim(),xAU:Number(m[3]),yAU:Number(m[4]),zAU:Number(m[5]),vxAUPerDay:Number(m[6]),vyAUPerDay:Number(m[7]),vzAUPerDay:Number(m[8])};
-  }).filter(row=>row&&[row.jdTdb,row.xAU,row.yAU,row.zAU,row.vxAUPerDay,row.vyAUPerDay,row.vzAUPerDay].every(Number.isFinite));
-  if(!rows.length)throw new Error("JPL Horizons vector rows could not be parsed.");
+  const rows=parseHorizonsVectorRows(d.result||"");
   const fetchedAt=new Date().toISOString();
   return json(res,200,withAstronomyContract({spkid,center:"Sun (500@10)",referenceFrame:"Ecliptic J2000",rows,count:rows.length,fetchedAt,source:"NASA/JPL Horizons API",sourceUrl:"https://ssd.jpl.nasa.gov/doc/horizons.html"},{provider:"NASA/JPL Horizons",temporalBasis:"computed heliocentric Cartesian state vectors at hourly epochs for the next 24 hours",epoch:{start:stamp(start)+" UTC",stop:stamp(stop)+" UTC",step:"1 hour"},coordinateFrame:"Ecliptic J2000, heliocentric centre 500@10",units:{position:"AU",velocity:"AU/day"},uncertainty:"The response does not include a covariance matrix or formal uncertainty estimate.",limitations:["Positions are computed from the current JPL trajectory solution and may be revised as observations are added.","The 3D display uses a visual scale and is not a scale model of the Solar System."]}),"s-maxage=900, stale-while-revalidate=1800");
 }
