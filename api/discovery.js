@@ -1,4 +1,7 @@
 import { getAuthenticatedUser, withUserTransaction } from "../lib/user-db.js";
+import { createHash, randomUUID } from "node:crypto";
+import { detectImageFormat, parseFitsHeader, validateRasterSignature } from "../lib/discovery-image.js";
+import { discoveryBucket, presignDiscoveryUpload, inspectDiscoveryObject, readDiscoveryHeader, readDiscoveryObject, presignDiscoveryDownload } from "../lib/discovery-storage.js";
 
 const jsonBody = (body) => typeof body === "string" ? JSON.parse(body) : body || {};
 const isoDate = (value) => {
@@ -39,6 +42,169 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const body = jsonBody(req.body);
       const action = String(body.action || "");
+      if (action === "prepare-image-upload") {
+        const fileName = String(body.fileName || "").replace(/[\\/]/g, "_").slice(0, 180);
+        const mediaType = String(body.mediaType || "application/octet-stream").toLowerCase().slice(0, 120);
+        const format = detectImageFormat(fileName, mediaType);
+        const byteSize = Number(body.byteSize);
+        const candidateId = body.candidateId ? String(body.candidateId) : null;
+        const observationId = body.observationId ? String(body.observationId) : null;
+        const capturedAt = body.capturedAt ? isoDate(body.capturedAt) : null;
+        const checksum = String(body.sha256 || "").toLowerCase();
+        if (!fileName || !format || !Number.isSafeInteger(byteSize) || byteSize < 2880 || byteSize > 100 * 1024 * 1024) {
+          return res.status(400).json({ error: "Choose a supported FITS/PNG/JPEG/WebP image up to 100 MB." });
+        }
+        if ((candidateId && !/^[0-9a-f-]{36}$/i.test(candidateId)) || (observationId && !/^[0-9a-f-]{36}$/i.test(observationId)) || (body.capturedAt && !capturedAt) || (checksum && !/^[a-f0-9]{64}$/.test(checksum))) {
+          return res.status(400).json({ error: "Invalid candidate, observation, capture time or SHA-256 metadata." });
+        }
+        const bucketName = discoveryBucket();
+        const ownerPrefix = createHash("sha256").update(user.id).digest("hex").slice(0, 20);
+        const objectId = randomUUID();
+        const extension = format === "jpeg" ? "jpg" : format === "fits" ? (fileName.toLowerCase().endsWith(".fz") ? "fits.fz" : "fits") : format;
+        const objectKey = "users/" + ownerPrefix + "/discovery/" + objectId + "." + extension;
+        const row = await withUserTransaction(user.id, async (db) => {
+          if (candidateId) {
+            const owned = await db.query("select id from discovery_candidates where id=$1::uuid and user_id=$2", [candidateId,user.id]);
+            if (!owned.rowCount) return null;
+          }
+          if (observationId) {
+            const owned = await db.query("select id,candidate_id from discovery_observations where id=$1::uuid and user_id=$2", [observationId,user.id]);
+            if (!owned.rowCount || (candidateId && owned.rows[0].candidate_id !== candidateId)) return null;
+          }
+          const result = await db.query(
+            "insert into discovery_images (user_id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,storage_key,storage_bucket,captured_at,metadata,image_format,upload_status) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,'pending') returning id,file_name,media_type,byte_size,sha256,captured_at,image_format,upload_status,created_at",
+            [user.id,candidateId,observationId,fileName,mediaType,byteSize,checksum||null,objectKey,bucketName,capturedAt,
+             JSON.stringify({ checksumSource: checksum ? "client-computed" : null, originalName: fileName }),format]
+          );
+          return result.rows[0];
+        });
+        if (!row) return res.status(404).json({ error: "Candidate or observation was not found in your private workspace." });
+        try {
+          const upload = await presignDiscoveryUpload(objectKey, mediaType);
+          return res.status(201).json({ image: row, upload });
+        } catch (error) {
+          await withUserTransaction(user.id, db => db.query("update discovery_images set upload_status='failed' where id=$1::uuid and user_id=$2",[row.id,user.id]));
+          throw error;
+        }
+      }
+
+      if (action === "confirm-image-upload") {
+        const imageId = String(body.imageId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
+        const image = await withUserTransaction(user.id, async db => {
+          const result = await db.query("select * from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return result.rows[0] || null;
+        });
+        if (!image) return res.status(404).json({ error: "Image not found in your private workspace." });
+        if (image.upload_status === "validated") return res.status(200).json({ image, alreadyValidated: true });
+        try {
+          const head = await inspectDiscoveryObject(image.storage_key);
+          if (Number(head.ContentLength) !== Number(image.byte_size) || String(head.ContentType || "").toLowerCase() !== String(image.media_type).toLowerCase()) {
+            throw new Error("Uploaded file size or content type does not match the upload declaration.");
+          }
+          const sample = await readDiscoveryHeader(image.storage_key, image.image_format === "fits" ? 65536 : 16);
+          let fitsHeader = {};
+          if (image.image_format === "fits") {
+            fitsHeader = parseFitsHeader(sample,{headerOnly:true});
+            if (fitsHeader.headerBytes + fitsHeader.expectedDataBytes > Number(image.byte_size)) {
+              throw new Error("FITS pixel data is truncated or inconsistent with the declared dimensions.");
+            }
+          } else if (!validateRasterSignature(sample,image.image_format)) {
+            throw new Error("File signature does not match the selected PNG, JPEG or WebP format.");
+          }
+          const updated = await withUserTransaction(user.id, async db => {
+            const result = await db.query(
+              "update discovery_images set upload_status='validated',fits_valid=$1,fits_header=$2::jsonb,metadata=metadata || $3::jsonb where id=$4::uuid and user_id=$5 returning id,file_name,media_type,byte_size,sha256,captured_at,image_format,upload_status,fits_valid,fits_header,plate_solve_status,created_at",
+              [image.image_format === "fits" ? true : null,JSON.stringify(fitsHeader),JSON.stringify({validatedAt:new Date().toISOString(),validation:"header-and-signature"}),imageId,user.id]
+            );
+            return result.rows[0];
+          });
+          return res.status(200).json({ image: updated });
+        } catch (error) {
+          await withUserTransaction(user.id, db => db.query(
+            "update discovery_images set upload_status='failed',metadata=metadata || $1::jsonb where id=$2::uuid and user_id=$3",
+            [JSON.stringify({validationError:String(error.message).slice(0,300)}),imageId,user.id]
+          ));
+          return res.status(422).json({ error: error.message || "Image validation failed." });
+        }
+      }
+
+      if (action === "download-image") {
+        const imageId = String(body.imageId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
+        const image = await withUserTransaction(user.id, async db => {
+          const result = await db.query("select storage_key,upload_status from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return result.rows[0] || null;
+        });
+        if (!image || image.upload_status !== "validated") return res.status(404).json({ error: "Validated image not found." });
+        const url = await presignDiscoveryDownload(image.storage_key);
+        return res.status(200).json({ url, expiresInSeconds: 300 });
+      }
+
+      if (action === "plate-solve") {
+        const imageId = String(body.imageId || "");
+        const apiKey = process.env.ASTROMETRY_NET_API_KEY;
+        if (!apiKey) return res.status(503).json({ error: "Plate solving is not configured yet. Add ASTROMETRY_NET_API_KEY to this Preview deployment to enable Astrometry.net." });
+        if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
+        const image = await withUserTransaction(user.id, async db => {
+          const result = await db.query("select * from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return result.rows[0] || null;
+        });
+        if (!image || image.upload_status !== "validated") return res.status(404).json({ error: "Validated private image not found." });
+        if (image.plate_solve_submission_id) return res.status(200).json({ status:image.plate_solve_status,submissionId:image.plate_solve_submission_id,message:"A plate-solving submission already exists for this image." });
+        const bytes = await readDiscoveryObject(image.storage_key);
+        const loginBody = new URLSearchParams({ "request-json": JSON.stringify({ apikey: apiKey }) });
+        const loginResponse = await fetch("https://nova.astrometry.net/api/login",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:loginBody,signal:AbortSignal.timeout(30000)});
+        const login = await loginResponse.json();
+        if (!loginResponse.ok || login.status !== "success" || !login.session) return res.status(502).json({ error:"Astrometry.net authentication failed. Check the configured API key." });
+        const form = new FormData();
+        form.append("request-json",JSON.stringify({session:login.session,publicly_visible:"n",allow_modifications:"d",allow_commercial_use:"d"}));
+        form.append("file",new Blob([bytes],{type:image.media_type}),image.file_name);
+        const uploadResponse = await fetch("https://nova.astrometry.net/api/upload",{method:"POST",body:form,signal:AbortSignal.timeout(90000)});
+        const submission = await uploadResponse.json();
+        if (!uploadResponse.ok || submission.status !== "success" || !submission.subid) return res.status(502).json({ error:"Astrometry.net did not accept the image submission." });
+        await withUserTransaction(user.id,db=>db.query(
+          "update discovery_images set plate_solve_status='queued',plate_solve_submission_id=$1,plate_solve_result=$2::jsonb where id=$3::uuid and user_id=$4",
+          [String(submission.subid),JSON.stringify({provider:"Astrometry.net",submittedAt:new Date().toISOString(),visibility:"private-requested"}),imageId,user.id]
+        ));
+        return res.status(202).json({ status:"queued",submissionId:String(submission.subid),message:"Image submitted privately to Astrometry.net for astrometric calibration." });
+      }
+
+      if (action === "plate-solve-status") {
+        const imageId = String(body.imageId || "");
+        if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
+        const image = await withUserTransaction(user.id, async db => {
+          const result = await db.query("select id,plate_solve_status,plate_solve_submission_id,plate_solve_job_id,plate_solve_result from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return result.rows[0] || null;
+        });
+        if (!image) return res.status(404).json({ error: "Image not found." });
+        if (!image.plate_solve_submission_id) return res.status(409).json({ error: "No plate-solving submission exists for this image." });
+        if (["solved","failed"].includes(image.plate_solve_status)) return res.status(200).json({ status:image.plate_solve_status,result:image.plate_solve_result });
+        const submissionResponse = await fetch("https://nova.astrometry.net/api/submissions/" + encodeURIComponent(image.plate_solve_submission_id),{signal:AbortSignal.timeout(20000)});
+        if (!submissionResponse.ok) return res.status(502).json({ error:"Unable to retrieve Astrometry.net submission status." });
+        const submission = await submissionResponse.json();
+        const jobId = Array.isArray(submission.jobs) && submission.jobs.length ? String(submission.jobs[0]) : null;
+        if (!jobId) return res.status(200).json({ status:"queued",message:"Astrometry.net has not started a solver job yet." });
+        const jobResponse = await fetch("https://nova.astrometry.net/api/jobs/" + encodeURIComponent(jobId),{signal:AbortSignal.timeout(20000)});
+        if (!jobResponse.ok) return res.status(502).json({ error:"Unable to retrieve solver job status." });
+        const job = await jobResponse.json();
+        if (job.status === "success") {
+          const calibrationResponse = await fetch("https://nova.astrometry.net/api/jobs/" + encodeURIComponent(jobId) + "/calibration/",{signal:AbortSignal.timeout(20000)});
+          if (!calibrationResponse.ok) return res.status(502).json({ error:"Solver finished but calibration could not be retrieved." });
+          const calibration = await calibrationResponse.json();
+          const result = { provider:"Astrometry.net",jobId,centerRaDeg:calibration.ra,centerDecDeg:calibration.dec,pixelScaleArcsec:calibration.pixscale,orientationDeg:calibration.orientation,parity:calibration.parity,fieldRadiusDeg:calibration.radius,solvedAt:new Date().toISOString(),note:"Field-centre calibration, not the candidate object's measured astrometry." };
+          await withUserTransaction(user.id,db=>db.query("update discovery_images set plate_solve_status='solved',plate_solve_job_id=$1,plate_solve_result=$2::jsonb where id=$3::uuid and user_id=$4",[jobId,JSON.stringify(result),imageId,user.id]));
+          return res.status(200).json({status:"solved",result});
+        }
+        if (job.status === "failure" || job.status === "error") {
+          const result = {provider:"Astrometry.net",jobId,status:job.status,failedAt:new Date().toISOString()};
+          await withUserTransaction(user.id,db=>db.query("update discovery_images set plate_solve_status='failed',plate_solve_job_id=$1,plate_solve_result=$2::jsonb where id=$3::uuid and user_id=$4",[jobId,JSON.stringify(result),imageId,user.id]));
+          return res.status(200).json({status:"failed",result});
+        }
+        await withUserTransaction(user.id,db=>db.query("update discovery_images set plate_solve_status='solving',plate_solve_job_id=$1 where id=$2::uuid and user_id=$3",[jobId,imageId,user.id]));
+        return res.status(200).json({status:"solving",jobId});
+      }
+
       if (action === "candidate") {
         const type = String(body.candidateType || "");
         const name = String(body.provisionalName || "").trim().slice(0, 120);
