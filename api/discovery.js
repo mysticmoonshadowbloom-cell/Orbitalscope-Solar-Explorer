@@ -37,7 +37,7 @@ export default async function handler(req, res) {
                           upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,created_at
                    from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id])
         ]);
-        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows };
+        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows, plateSolveConfigured: Boolean(process.env.ASTROMETRY_NET_API_KEY) };
       });
       return res.status(200).json({ ...data, private: true, schemaVersion: "discovery.v1" });
     }
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
         const observationId = body.observationId ? String(body.observationId) : null;
         const capturedAt = body.capturedAt ? isoDate(body.capturedAt) : null;
         const checksum = String(body.sha256 || "").toLowerCase();
-        if (!fileName || !format || !Number.isSafeInteger(byteSize) || byteSize < 2880 || byteSize > 100 * 1024 * 1024) {
+        if (!fileName || !format || !Number.isSafeInteger(byteSize) || byteSize < (format === "fits" ? 2880 : 1) || byteSize > 100 * 1024 * 1024) {
           return res.status(400).json({ error: "Choose a supported FITS/PNG/JPEG/WebP image up to 100 MB." });
         }
         if ((candidateId && !/^[0-9a-f-]{36}$/i.test(candidateId)) || (observationId && !/^[0-9a-f-]{36}$/i.test(observationId)) || (body.capturedAt && !capturedAt) || (checksum && !/^[a-f0-9]{64}$/.test(checksum))) {
