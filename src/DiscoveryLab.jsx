@@ -147,7 +147,7 @@ export default function DiscoveryLab() {
       if(!wcs||!Object.keys(wcs).length){const fetched=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"fetch-wcs",imageId:image.id})});wcs=fetched.header;await refresh();}
       const signed=await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"download-image",imageId:image.id})});
       const response=await fetch(signed.url);if(!response.ok)throw new Error("Private FITS download failed ("+response.status+").");
-      const buffer=await response.arrayBuffer();if(buffer.byteLength>70*1024*1024)throw new Error("Browser astrometry is limited to 70 MB per FITS image on this mobile workflow.");
+      const buffer=await response.arrayBuffer();if(buffer.byteLength>50*1024*1024)throw new Error("Browser astrometry is limited to 50 MB per FITS image on this mobile workflow.");
       const imageData=decodeFitsImage(buffer);
       const extracted=extractCentroids(imageData,{maxSources:250});
       const sources=extracted.sources.map((source,index)=>{const sky=pixelToSky(wcs,source.x,source.y);return {...source,...sky,index:index+1,uncertaintyArcsec:source.centroidSigmaPx*sky.pixelScaleArcsec};});
