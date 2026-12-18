@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./discovery-lab.css";
 import { detectMovingSources } from "./discovery-science.js";
-import DiscoveryImageIntake from "./DiscoveryImageIntake.jsx";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -196,7 +195,6 @@ export default function DiscoveryLab() {
       <div className="discovery-two"><label>Elevation (metres)<input type="number" step="any" value={session.elevationM} onChange={e=>setSession({...session,elevationM:e.target.value})}/></label><label>Camera<input value={session.camera} onChange={e=>setSession({...session,camera:e.target.value})} placeholder="Camera model / sensor"/></label></div>
       <button disabled={busy}>{busy?"Saving…":"Save observing session"}</button>
     </form>
-    <DiscoveryImageIntake candidates={data.candidates} />
     <form className="discovery-card discovery-evidence" onSubmit={uploadEvidence}>
       <div className="discovery-card-head"><div><small>STEP 04 · EVIDENCE INTAKE</small><h3>Upload observation image</h3></div><span>Private storage</span></div>
       <p className="discovery-muted">Accepted: FITS / FIT / FTS, PNG, JPEG and WebP. Maximum 100 MB per image. FITS headers are checked server-side before the image is marked validated.</p>
