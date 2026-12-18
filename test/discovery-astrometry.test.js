@@ -100,3 +100,28 @@ test("linear apparent-motion fit requires three distinct observation times",()=>
   ];
   assert.equal(fitLinearApparentMotion(rows).status,"insufficient_time_baseline");
 });
+
+test("motion metrics preserve missing centroid uncertainty as unknown",()=>{
+  const result=angularTrackMetrics([
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:10,dec_deg:0,positional_uncertainty_arcsec:null},
+    {observed_at:"2026-12-18T10:01:00.000Z",ra_deg:10.001,dec_deg:0,positional_uncertainty_arcsec:0.5}
+  ]);
+  assert.equal(result.pairs[0].combinedCentroidUncertaintyArcsec,null);
+  assert.equal(result.pairs[0].signalToUncertainty,null);
+});
+test("gnomonic motion fit rejects coordinates outside the reference tangent hemisphere",()=>{
+  const result=fitLinearApparentMotion([
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:0,dec_deg:0},
+    {observed_at:"2026-12-18T10:01:00.000Z",ra_deg:180,dec_deg:0},
+    {observed_at:"2026-12-18T10:02:00.000Z",ra_deg:181,dec_deg:0}
+  ]);
+  assert.equal(result.status,"outside_tangent_hemisphere");
+});
+test("motion metrics reject out-of-range celestial coordinates",()=>{
+  const result=angularTrackMetrics([
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:361,dec_deg:0},
+    {observed_at:"2026-12-18T10:01:00.000Z",ra_deg:10,dec_deg:0}
+  ]);
+  assert.equal(result.observationCount,1);
+  assert.equal(result.pairs.length,0);
+});
