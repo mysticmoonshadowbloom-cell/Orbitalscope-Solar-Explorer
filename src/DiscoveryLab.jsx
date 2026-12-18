@@ -151,7 +151,28 @@ export default function DiscoveryLab() {
       const imageData=decodeFitsImage(buffer);
       const extracted=extractCentroids(imageData,{maxSources:250});
       const sources=extracted.sources.map((source,index)=>{const sky=pixelToSky(wcs,source.x,source.y);return {...source,...sky,index:index+1,uncertaintyArcsec:source.centroidSigmaPx*sky.pixelScaleArcsec};});
-      setAstrometryResults(old=>({...old,[image.id]:{sources,width:imageData.width,height:imageData.height,bitpix:imageData.bitpix,background:extracted.background,noiseSigma:extracted.sigma,threshold:extracted.threshold,method:extracted.method,caveat:extracted.caveat,header:wcs}}));
+      const previewScale=Math.min(1,1200/Math.max(imageData.width,imageData.height));
+      const previewWidth=Math.max(1,Math.round(imageData.width*previewScale)),previewHeight=Math.max(1,Math.round(imageData.height*previewScale));
+      const sample=[];const sampleStride=Math.max(1,Math.floor(imageData.pixels.length/50000));
+      for(let i=0;i<imageData.pixels.length;i+=sampleStride)sample.push(imageData.pixels[i]);
+      sample.sort((a,b)=>a-b);
+      const low=sample[Math.floor(sample.length*0.01)]??0,high=sample[Math.floor(sample.length*0.99)]??1;
+      const canvas=document.createElement("canvas");canvas.width=previewWidth;canvas.height=previewHeight;
+      const ctx=canvas.getContext("2d");const pixels=ctx.createImageData(previewWidth,previewHeight);
+      for(let y=0;y<previewHeight;y++)for(let x=0;x<previewWidth;x++){
+        const originalX=Math.min(imageData.width-1,Math.floor(x/previewScale)),originalY=Math.min(imageData.height-1,Math.floor(y/previewScale));
+        const value=imageData.pixels[originalY*imageData.width+originalX];
+        const gray=Math.max(0,Math.min(255,Math.round((value-low)/Math.max(high-low,1e-12)*255)));
+        const p=(y*previewWidth+x)*4;pixels.data[p]=gray;pixels.data[p+1]=gray;pixels.data[p+2]=gray;pixels.data[p+3]=255;
+      }
+      ctx.putImageData(pixels,0,0);
+      sources.slice(0,80).forEach(source=>{
+        const x=source.x*previewScale,y=source.y*previewScale;
+        ctx.beginPath();ctx.arc(x,y,Math.max(5,7*previewScale),0,Math.PI*2);ctx.strokeStyle="#ff6b6b";ctx.lineWidth=1.5;ctx.stroke();
+        ctx.fillStyle="#ff6b6b";ctx.font="11px sans-serif";ctx.fillText(String(source.index),x+7,y-7);
+      });
+      const previewUrl=canvas.toDataURL("image/png");
+      setAstrometryResults(old=>({...old,[image.id]:{sources,previewUrl,width:imageData.width,height:imageData.height,bitpix:imageData.bitpix,background:extracted.background,noiseSigma:extracted.sigma,threshold:extracted.threshold,method:extracted.method,caveat:extracted.caveat,header:wcs}}));
       setNotice("FITS source extraction complete. Select the suspected moving object only after visually checking its location against the original image.");
     } catch(err) {setError(err.message);}
     finally {setAstrometryBusy("");}
@@ -313,6 +334,7 @@ export default function DiscoveryLab() {
             </div>
             <button type="button" disabled={busy||!image.candidate_id} onClick={()=>saveAstrometricSource(image,source)}>Save as candidate observation</button>
           </article>)}
+          <img className="discovery-astrometry-preview" src={astrometryResults[image.id].previewUrl} alt="FITS source detection overlay with numbered centroids"/>
           <small>{astrometryResults[image.id].caveat}</small>
         </div>}
         {crossmatchResults[image.id]&&<div className="discovery-motion-results">
