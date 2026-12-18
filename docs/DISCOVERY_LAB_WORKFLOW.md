@@ -15,7 +15,7 @@ A candidate record is not an official discovery. Only the relevant scientific au
 - Authenticated private API at `/api/discovery`.
 - Candidate registration for asteroid, comet and meteor-event categories.
 - Observing-session records, including site coordinates, elevation, instrument, camera and UTC start time.
-- Observation records with RA/Dec in degrees, positional uncertainty in arcseconds, magnitude, photometric band, method and source reference.
+- Observation records with RA/Dec in degrees, positional uncertainty in arcseconds, magnitude, photometric band, coordinate frame, equinox, method, source reference and optional observing-session association.
 - Candidate review history for more data, false positive, known-object match or preparation for external review.
 - Private evidence metadata table for future image-file integration.
 - Six database tables protected by forced owner-scoped RLS.
@@ -32,7 +32,7 @@ Each observation should preserve:
 - `measurement_method`: manual, plate-solved, survey catalogue or collaborator.
 - `source_reference`: stable source/image/dataset reference.
 - `photometric_band` and `magnitude`: only when measured or supplied by the source.
-- Coordinate frame and equinox: must be recorded with source metadata before data are treated as precision astrometry. The current first-release form does not yet expose a dedicated frame/equinox selector.
+- Coordinate frame and equinox: the form records ICRS, FK5, apparent or unspecified plus an equinox/epoch label. Unspecified is allowed when the source does not provide this information; such measurements must not be treated as precision astrometry until the frame is established.
 
 RA/Dec are celestial coordinates, not latitude/longitude. Site latitude/longitude belong to the observing session.
 
