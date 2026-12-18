@@ -27,5 +27,7 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile --ignore-scripts
+      - name: Run unit tests
+        run: pnpm test
       - name: Build application
         run: pnpm run build
