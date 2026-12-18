@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState}from"react";
 import "./recovery-tracker.css";
 
 const km=(a,b)=>{const R=6371,toRad=x=>x*Math.PI/180,dLat=toRad(b.lat-a.lat),dLon=toRad(b.lon-a.lon),h=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
-const coords=(lat,lon)=>Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180?{lat:Number(lat),lon:Number(lon)}:null;
+const coords=(lat,lon)=>lat!==null&&lat!==undefined&&lat!==""&&lon!==null&&lon!==undefined&&lon!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180?{lat:Number(lat),lon:Number(lon)}:null;
 const maps=(p)=>"https://www.google.com/maps/search/?api=1&query="+p.lat+","+p.lon;
 const satellite=(p)=>"https://www.google.com/maps/@?api=1&map_action=map&center="+p.lat+","+p.lon+"&zoom=16&basemap=satellite";
 const directions=(a,b)=>"https://www.google.com/maps/dir/?api=1&origin="+a.lat+","+a.lon+"&destination="+b.lat+","+b.lon+"&travelmode=driving";
