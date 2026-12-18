@@ -328,11 +328,17 @@ export default async function handler(req, res) {
         const row = await withUserTransaction(user.id, async (db) => {
           const owned = await db.query("select id from discovery_candidates where id = $1::uuid and user_id = $2", [candidateId, user.id]);
           if (!owned.rowCount) return null;
+          const ext = fileName.toLowerCase().match(/\\.([a-z0-9]+)$/)?.[1] || "";
+          const imageFormat = ext === "fits" || ext === "fit" || ext === "fts" ? "fits" :
+            ext === "png" ? "png" : ext === "jpg" || ext === "jpeg" ? "jpeg" : ext === "webp" ? "webp" : null;
+          if (!imageFormat) throw new Error("Unsupported discovery image format");
+          const fitsValid = imageFormat === "fits" ? metadata.naxis !== undefined && metadata.bitpix !== undefined : null;
           const result = await db.query(
-            `insert into discovery_images (user_id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,metadata)
-             values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-             returning id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,metadata,created_at`,
-            [user.id,candidateId,fileName,mediaType,byteSize,sha256 || null,capturedAt,safeMetadata]
+            `insert into discovery_images
+             (user_id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,image_format,fits_valid,fits_header,upload_status)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,'pending')
+             returning id,candidate_id,file_name,media_type,byte_size,sha256,captured_at,image_format,fits_valid,fits_header,upload_status,plate_solve_status,created_at`,
+            [user.id,candidateId,fileName,mediaType,byteSize,sha256 || null,capturedAt,imageFormat,fitsValid,safeMetadata]
           );
           return result.rows[0];
         });
