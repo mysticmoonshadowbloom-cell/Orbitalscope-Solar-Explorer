@@ -21,7 +21,7 @@
 | Sun and eight planets | Partial | Sun and eight planets are included in the 3D scene; relative scale/orbits are not physically scaled. |
 | Dwarf planets | Partial | Pluto, Ceres, Eris, Haumea and Makemake now appear in the illustrative object catalogue; ephemeris-backed positions and verified full fact sheets remain pending. |
 | Planet detail panels | Partial | Basic description, approximate distance, speed and period exist; requested physical facts/moons/atmosphere/composition are incomplete. |
-| Live orbital positions / JPL Horizons | Not started | No Horizons data integration found; 3D positions are generated locally for illustration. |
+| Live orbital positions / JPL Horizons | Partial | Server-side Horizons vector adapter and manual lookup screen added for selected planets/Pluto. Not yet connected to 3D scene; returned vectors and query parameters require live Preview validation. |
 | Asteroid / NEO tracker | Partial | NASA NeoWs server proxy and in-app close-approach list added, with date-window and NASA hazard-flag filters, source links and private watchlist save action. Preview end-to-end feed test and orbit/uncertainty visualization remain pending. |
 | Potentially hazardous asteroid classification | Not started | No authoritative classification workflow or data model found. |
 | Asteroid orbit visualization and uncertainty | Not started | No live orbital elements/uncertainty integration. |
@@ -38,7 +38,7 @@
 | NASA Exoplanet Archive | Needs testing | Server route and table UI exist; earlier preview API smoke test returned HTTP 200. |
 | NASA Image and Video Library | Needs testing | Server route, search form and result cards exist; earlier preview API smoke test returned HTTP 200. |
 | NASA DONKI space-weather notifications | Needs testing | Server route and UI exist; earlier preview API smoke test returned HTTP 200. Records are published notifications, not predictive alerts. |
-| JPL / MPC / ESA integrations | Partial | JPL source links are present; compliant in-app Horizons/MPC/ESA data adapters are not implemented. |
+| JPL / MPC / ESA integrations | Partial | JPL SBDB, CNEOS Fireball and Horizons adapters now exist; MPC and ESA NEOCC adapters remain pending. |
 | English + Tamil technical terms | Partial | Some Tamil labels exist in the current 3D detail panel; no complete bilingual glossary/explanation system. |
 | Signup / login / logout | Needs testing | Better Auth integration and AuthGate UI exist; successful end-to-end account creation and sign-in are not confirmed. |
 | Forgot / reset password | Needs testing | UI and server email callback exist; successful email delivery and reset flow are not confirmed. |
@@ -51,6 +51,8 @@
 | Scientific provenance and freshness | Partial | NASA panels link to source; a consistent provenance/freshness model across all astronomy records is not implemented. |
 
 ## New implementation in this audit cycle
+- Added `api/jpl/ephemeris.js` as a server-side JPL Horizons vectors adapter for selected major planets and Pluto, with a fixed heliocentric centre, Ecliptic J2000 frame, AU/AU-day units and bounded two-day window.
+- Added `src/Ephemeris.jsx` and `src/ephemeris.css` to request and display the timestamped JPL output separately from the illustrative 3D animation.
 - Added `api/space/comets.js` using JPL SBDB Query API and a Comets screen with catalogue orbital elements.
 - Added `api/space/fireballs.js` using the CNEOS Fireball API and a fireball records screen.
 - Added `api/space/meteorites.js` using NASA Open Data meteorite landings and a coordinate plot of records with coordinates.
