@@ -192,3 +192,12 @@
 - If Horizons is unavailable or cannot resolve an SPK ID, the UI reports the live-data error and retains its clearly-labelled illustrative orbit fallback.
 - Meteor-shower / meteoroid particle motion is an educational atmospheric-entry simulation; it is not individual particle tracking or a visibility forecast.
 - Verification: source integration and GitHub branch commit checked. A new build run and Preview deployment remain pending; Vercel previously rejected deployments due to the team's daily API deployment quota. Production remains untouched.
+
+
+### Automated validation and conic-orbit handling
+- Added `lib/horizons-vectors.js` with a shared numeric SPK-ID validator and CSV-format JPL Horizons state-vector parser.
+- Added four Node.js built-in unit tests covering accepted/rejected SPK IDs, parsed position/velocity fields, and malformed/missing ephemeris blocks.
+- Updated GitHub Actions to run `pnpm test` before `pnpm run build`.
+- Added open hyperbolic conic rendering for comet solutions with eccentricity >= 1 and a valid perihelion distance; elliptical comet solutions remain closed paths. This avoids drawing a false closed ellipse for hyperbolic objects.
+- Latest successful CI run: GitHub Actions run #243; unit tests and Vite build both passed on commit `bef826a`. Additional conic-orbit UI refinements are committed after that run and are awaiting the next CI pass.
+- JPL vector parsing uses `CSV_FORMAT=YES`, `VEC_TABLE=2`, Ecliptic J2000, heliocentric centre 500@10, AU and AU/day. See the official JPL Horizons API reference.
