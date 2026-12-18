@@ -44,6 +44,8 @@ export default function DiscoveryLab() {
   const [crossmatchResults,setCrossmatchResults] = useState({});
   const [astrometryBusy,setAstrometryBusy] = useState("");
   const [astrometryResults,setAstrometryResults] = useState({});
+  const [astrometrySessions,setAstrometrySessions] = useState({});
+  const [targetCrossmatchBusy,setTargetCrossmatchBusy] = useState("");
   const [adesStationCode,setAdesStationCode] = useState("");
   const [adesCatalogue,setAdesCatalogue] = useState("");
 
@@ -178,10 +180,10 @@ export default function DiscoveryLab() {
     } catch(err) {setError(err.message);}
     finally {setAstrometryBusy("");}
   }
-  async function saveAstrometricSource(image,source) {
+  async function saveAstrometricSource(image,source,sessionId) {
     setBusy(true);setError("");
     try {
-      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"observation",candidateId:image.candidate_id,observedAt:image.captured_at,raDeg:source.raDeg,decDeg:source.decDeg,uncertaintyArcsec:source.uncertaintyArcsec,coordinateFrame:source.coordinateFrame,equinox:source.equinox,method:"fits-centroid-wcs",sourceReference:"Astrometry.net WCS FITS job "+image.plate_solve_job_id+"; evidence image "+image.id,notes:"Pixel centroid x="+source.x.toFixed(3)+", y="+source.y.toFixed(3)+"; SNR≈"+source.snr.toFixed(1)+"; FWHM≈"+source.fwhmPx.toFixed(2)+" px. Positional uncertainty is an approximate centroid-only estimate; not a complete astrometric error budget."})});
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"observation",candidateId:image.candidate_id,sessionId,imageId:image.id,observedAt:image.captured_at,raDeg:source.raDeg,decDeg:source.decDeg,uncertaintyArcsec:source.uncertaintyArcsec,coordinateFrame:source.coordinateFrame,equinox:source.equinox,method:"fits-centroid-wcs",sourceReference:"Astrometry.net WCS FITS job "+image.plate_solve_job_id+"; evidence image "+image.id,notes:"Pixel centroid x="+source.x.toFixed(3)+", y="+source.y.toFixed(3)+"; SNR≈"+source.snr.toFixed(1)+"; FWHM≈"+source.fwhmPx.toFixed(2)+" px. Positional uncertainty is an approximate centroid-only estimate; not a complete astrometric error budget."})});
       setNotice("Measured RA/Dec saved as a provisional observation. Review image quality and uncertainty before any external submission.");await refresh();
     } catch(err) {setError(err.message);}
     finally {setBusy(false);}
@@ -207,6 +209,15 @@ export default function DiscoveryLab() {
       await refresh();
     } catch(err) { setError(err.message); }
     finally { setCrossmatchBusy(""); }
+  }
+  async function crossmatchObservation(observation) {
+    setTargetCrossmatchBusy(observation.id);setError("");setNotice("");
+    try {
+      await request("/api/discovery",{method:"POST",body:JSON.stringify({action:"target-crossmatch",observationId:observation.id,magnitudeLimit:crossmatchSite.magnitudeLimit})});
+      setNotice("Per-target JPL comparison completed. Review the predicted coordinates and uncertainty caveat; no identity is automatically confirmed.");
+      await refresh();
+    } catch(err) {setError(err.message);}
+    finally {setTargetCrossmatchBusy("");}
   }
   async function createCandidate(e) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
