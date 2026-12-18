@@ -3,7 +3,7 @@ const deg=value=>value*180/Math.PI;
 
 export function angularTrackMetrics(observations){
   const rows=(observations||[])
-    .filter(o=>Number.isFinite(Number(o.ra_deg))&&Number.isFinite(Number(o.dec_deg))&&Number.isFinite(Date.parse(o.observed_at)))
+    .filter(o=>o.ra_deg!==null&&o.ra_deg!==undefined&&o.dec_deg!==null&&o.dec_deg!==undefined&&Number.isFinite(Number(o.ra_deg))&&Number.isFinite(Number(o.dec_deg))&&Number.isFinite(Date.parse(o.observed_at)))
     .slice()
     .sort((a,b)=>Date.parse(a.observed_at)-Date.parse(b.observed_at));
   const pairs=[];
