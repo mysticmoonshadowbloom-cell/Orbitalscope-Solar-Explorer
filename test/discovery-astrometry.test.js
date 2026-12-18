@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { pixelToSky, validateTANWcs } from "../lib/discovery-astrometry.js";
 import { buildAdesReviewPsv } from "../src/discovery-ades.js";
-import { angularTrackMetrics } from "../src/discovery-track.js";
+import { angularTrackMetrics, fitLinearApparentMotion } from "../src/discovery-track.js";
 
 const baseWcs={
   CTYPE1:"RA---TAN",CTYPE2:"DEC--TAN",CRPIX1:10.5,CRPIX2:20.5,
@@ -72,4 +72,22 @@ test("multi-exposure motion excludes null coordinates and duplicate timestamps",
   assert.equal(result.observationCount,3);
   assert.equal(result.pairs.length,1);
   assert.ok(result.pairs[0].rateArcsecPerMinute>0);
+});
+
+test("linear apparent-motion fit estimates a constant tangent-plane rate and residuals",()=>{
+  const observations=[
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:180,dec_deg:0,positional_uncertainty_arcsec:1},
+    {observed_at:"2026-12-18T10:01:00.000Z",ra_deg:180+2/3600,dec_deg:1/3600,positional_uncertainty_arcsec:1},
+    {observed_at:"2026-12-18T10:02:00.000Z",ra_deg:180+4/3600,dec_deg:2/3600,positional_uncertainty_arcsec:1}
+  ];
+  const fit=fitLinearApparentMotion(observations);
+  assert.equal(fit.status,"preliminary_linear_fit");
+  assert.equal(fit.count,3);
+  assert.ok(Math.abs(fit.eastRateArcsecPerMinute-2)<1e-5);
+  assert.ok(Math.abs(fit.northRateArcsecPerMinute-1)<1e-5);
+  assert.ok(fit.rmsResidualArcsec<1e-5);
+  assert.match(fit.caveat,/not a Keplerian orbit/);
+});
+test("linear apparent-motion fit refuses fewer than three observations",()=>{
+  assert.equal(fitLinearApparentMotion([{observed_at:"2026-12-18T10:00:00Z",ra_deg:1,dec_deg:2}]).status,"insufficient_observations");
 });
