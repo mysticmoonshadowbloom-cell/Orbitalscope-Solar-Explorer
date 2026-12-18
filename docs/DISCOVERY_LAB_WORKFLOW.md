@@ -125,13 +125,13 @@ These are subsequent engineering and research phases. The current release is a p
 
 ## Remaining scientific processing
 
-- FITS pixel-array decoding, calibration frames and bias/dark/flat reduction.
-- Full WCS solution parsing and pixel-to-sky-coordinate transformation.
-- Robust PSF/centroid measurement, multi-frame image registration and moving-object track linking.
-- MPC/JPL uncertainty-aware cross-match and follow-up ephemeris.
+- Calibration frames and bias/dark/flat reduction.
+- Robust PSF fitting, blended-source deconvolution, detector distortion and full uncertainty propagation.
+- Multi-frame image registration and track linking across separate exposures.
+- Per-track MPC/JPL uncertainty-aware cross-match and follow-up ephemeris (the current JPL integration is a field-of-view search, not per-track association).
 - Orbit fitting and covariance propagation.
 - Dedicated all-sky meteor video processing and multi-station trajectory reconstruction.
-- ADES validation and official MPC submission workflow.
+- ADES schema validation and official MPC submission workflow.
 
 
 - The evidence validator records the storage ETag and checks it again before private download and plate-solving, so an object overwritten after validation is rejected for those operations.
@@ -147,4 +147,16 @@ These are subsequent engineering and research phases. The current release is a p
 - A possible field match is not automatically associated with a particular detected pixel track. The field centre is not the target's measured position. A trained reviewer must compare individual target astrometry, uncertainties, exposure times and predicted motion.
 - No match does not establish a new discovery: the service has magnitude limits, ephemeris uncertainty, catalogue coverage and field-geometry constraints. Independent follow-up and MPC review remain necessary.
 - The integration uses the official JPL SB Identification API: https://ssd-api.jpl.nasa.gov/doc/sb_ident.html
+
+
+
+## FITS target astrometry — first measured-source implementation
+
+- The successful Astrometry.net job ID is used to retrieve its `wcs_file/{jobId}` FITS header. The API validates that the header has celestial RA/Dec TAN or TAN-SIP projection terms and a nonsingular pixel-scale matrix, then stores the header privately in `discovery_images.wcs_header`.
+- FITS source processing runs in the authenticated user's browser. It downloads the private image through a short-lived signed URL, supports uncompressed two-dimensional primary image planes with BITPIX 8, 16, 32, -32 and -64, and applies BSCALE/BZERO.
+- A bounded local-maximum and flux-weighted centroid detector ranks up to 250 compact sources. The TAN/TAN-SIP WCS transformation maps zero-based image pixel centres to RA/Dec; unsupported projections are rejected.
+- The user must visually identify the candidate source before saving its coordinates as an observation. Field-centre coordinates are never substituted for source coordinates.
+- The reported centroid uncertainty is a signal-to-noise/FWHM approximation only. It excludes WCS fit residuals, catalogue errors, atmospheric refraction, optical distortion, timing error, trailing, blending and other systematics. It must not be treated as final MPC-grade astrometric uncertainty.
+- Browser processing is limited to 70 MB and 16 megapixels per image for this mobile workflow. Compressed FITS, FITS cubes, 64-bit integer primary images and non-TAN projections are not supported by this stage.
+- The Discovery Lab can export observations with RA/Dec as an ADES PSV review draft. It does not validate the MPC submission schema, supply an observatory code or reference catalogue, or submit anything to the MPC.
 
