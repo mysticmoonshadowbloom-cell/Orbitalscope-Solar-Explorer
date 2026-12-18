@@ -4,7 +4,7 @@ import "./discovery-lab.css";
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
 const blankSession = { sessionName: "", siteName: "", latitude: "", longitude: "", elevationM: "", instrument: "", camera: "", startedAt: localInputNow() };
-const blankObservation = { observedAt: localInputNow(), raDeg: "", decDeg: "", uncertaintyArcsec: "", magnitude: "", band: "", coordinateFrame: "unspecified", equinox: "", method: "manual", sourceReference: "", notes: "" };
+const blankObservation = { sessionId: "", observedAt: localInputNow(), raDeg: "", decDeg: "", uncertaintyArcsec: "", magnitude: "", band: "", coordinateFrame: "unspecified", equinox: "", method: "manual", sourceReference: "", notes: "" };
 const fmt = (value) => value ? new Date(value).toLocaleString() : "Not recorded";
 async function request(url, options = {}) {
   const response = await fetch(url, { headers: { "Content-Type": "application/json" }, ...options });
@@ -92,6 +92,7 @@ export default function DiscoveryLab() {
         <label>Candidate<select required value={activeCandidate?.id||""} onChange={e=>setSelected(e.target.value)}>{visible.map(c=><option key={c.id} value={c.id}>{c.provisional_name} · {c.candidate_type}</option>)}</select></label>
         {!activeCandidate&&<p className="discovery-muted">Create a candidate first to record an observation.</p>}
         <label>Observation time<input required type="datetime-local" value={observation.observedAt} onChange={e=>setObservation({...observation,observedAt:e.target.value})}/><small>Enter the observing time in your local device time; the API stores it as UTC.</small></label>
+        <label>Observing session (optional)<select value={observation.sessionId} onChange={e=>setObservation({...observation,sessionId:e.target.value})}><option value="">Not linked to a session</option>{data.sessions.map(x=><option key={x.id} value={x.id}>{x.session_name} · {fmt(x.started_at)}</option>)}</select></label>
         <div className="discovery-two"><label>RA (degrees)<input type="number" min="0" max="359.999999" step="any" value={observation.raDeg} onChange={e=>setObservation({...observation,raDeg:e.target.value})} placeholder="0–360"/></label><label>Dec (degrees)<input type="number" min="-90" max="90" step="any" value={observation.decDeg} onChange={e=>setObservation({...observation,decDeg:e.target.value})} placeholder="−90–90"/></label></div>
         <div className="discovery-two"><label>Position uncertainty (arcsec)<input type="number" min="0" step="any" value={observation.uncertaintyArcsec} onChange={e=>setObservation({...observation,uncertaintyArcsec:e.target.value})} placeholder="e.g. 0.8"/></label><label>Magnitude<input type="number" step="any" value={observation.magnitude} onChange={e=>setObservation({...observation,magnitude:e.target.value})} placeholder="Apparent magnitude"/></label></div>
         <label>Photometric band<input value={observation.band} onChange={e=>setObservation({...observation,band:e.target.value})} placeholder="e.g. V, R, clear"/></label>
