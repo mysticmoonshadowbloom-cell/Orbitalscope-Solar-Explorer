@@ -340,10 +340,10 @@ export default function DiscoveryLab() {
           <label>Observing session for this exposure
             <select value={astrometrySessions[image.id]||""} onChange={e=>setAstrometrySessions(old=>({...old,[image.id]:e.target.value}))}>
               <option value="">Select the actual observing session</option>
-              {data.sessions.filter(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at))).map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null?"site coordinates missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)}</option>)}
+              {data.sessions.filter(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at))).map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null||session.elevation_m==null?"site coordinates/elevation missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)+", "+Number(session.elevation_m)+" m}</option>)}
             </select>
           </label>
-          {!data.sessions.length&&<small>Create an observing session with the actual telescope site coordinates before saving a target measurement.</small>}
+          {!data.sessions.length&&<small>Create an observing session with the actual telescope latitude, longitude and elevation before saving a target measurement.</small>}
           {!!data.sessions.length&&!data.sessions.some(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at)))&&<small>No saved observing session covers this exposure time. Create or correct the session time range before saving.</small>}
           <b>FITS astrometry · {astrometryResults[image.id].sources.length} source(s) measured</b>
           <small>{astrometryResults[image.id].width} × {astrometryResults[image.id].height}px · BITPIX {astrometryResults[image.id].bitpix} · background {astrometryResults[image.id].background.toFixed(2)} · noise σ {astrometryResults[image.id].noiseSigma.toFixed(2)}</small>
@@ -434,7 +434,7 @@ export default function DiscoveryLab() {
       {data.observations.slice(0,30).map(o=>{
         const session=data.sessions.find(x=>x.id===o.session_id);
         const targetMatches=data.matches.filter(m=>m.observation_id===o.id&&m.catalogue==="NASA/JPL SB Ident target");
-        const canQuery=o.ra_deg!=null&&o.dec_deg!=null&&o.coordinate_frame==="ICRS"&&session?.latitude!=null&&session?.longitude!=null;
+        const canQuery=o.ra_deg!=null&&o.dec_deg!=null&&o.coordinate_frame==="ICRS"&&session?.latitude!=null&&session?.longitude!=null&&session?.elevation_m!=null;
         return <article className="discovery-measurement" key={o.id}>
           <b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b>
           <span>{fmt(o.observed_at)}</span>
@@ -442,7 +442,7 @@ export default function DiscoveryLab() {
           <span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec (centroid estimate)"}</span>
           <span>{o.coordinate_frame||"unspecified"} · {session?.site_name||session?.session_name||"No observing session"}</span>
           <button type="button" disabled={!canQuery||targetCrossmatchBusy===o.id} onClick={()=>crossmatchObservation(o)}>{targetCrossmatchBusy===o.id?"Comparing with JPL…":"Compare this measured target with JPL"}</button>
-          {!canQuery&&<small>Requires ICRS coordinates and a linked observing session with actual latitude/longitude.</small>}
+          {!canQuery&&<small>Requires ICRS coordinates and a linked observing session with actual latitude, longitude and telescope elevation.</small>}
           {targetMatches.map(m=><div className="discovery-track" key={m.id}>
             <b>{m.matched_designation||"No close known-object candidate in the search window"} · {m.match_status.replaceAll("_"," ")}</b>
             {m.angular_separation_arcsec!=null&&<small>Measured-to-predicted separation: {Number(m.angular_separation_arcsec).toFixed(3)} arcsec</small>}
