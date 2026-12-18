@@ -408,7 +408,28 @@ export default function DiscoveryLab() {
           <small>Preliminary spherical-coordinate difference only. Not an orbit, not a confirmed moving object, and not a substitute for time-standard, WCS and systematic-error validation.</small>
         </article>;
       })}
-      {data.observations.slice(0,30).map(o=><article className="discovery-measurement" key={o.id}><b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b><span>{fmt(o.observed_at)}</span><span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(6)+"°, "+o.dec_deg.toFixed(6)+"°"}</span><span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec"}</span><span>{o.coordinate_frame||"unspecified"} · {o.equinox||"equinox not recorded"}</span></article>)}
+      {data.observations.slice(0,30).map(o=>{
+        const session=data.sessions.find(x=>x.id===o.session_id);
+        const targetMatches=data.matches.filter(m=>m.observation_id===o.id&&m.catalogue==="NASA/JPL SB Ident target");
+        const canQuery=o.ra_deg!=null&&o.dec_deg!=null&&o.coordinate_frame==="ICRS"&&session?.latitude!=null&&session?.longitude!=null;
+        return <article className="discovery-measurement" key={o.id}>
+          <b>{data.candidates.find(c=>c.id===o.candidate_id)?.provisional_name||"Candidate"}</b>
+          <span>{fmt(o.observed_at)}</span>
+          <span>{o.ra_deg==null?"RA/Dec not recorded":o.ra_deg.toFixed(7)+"°, "+o.dec_deg.toFixed(7)+"°"}</span>
+          <span>{o.positional_uncertainty_arcsec==null?"Uncertainty not recorded":"±"+o.positional_uncertainty_arcsec+" arcsec (centroid estimate)"}</span>
+          <span>{o.coordinate_frame||"unspecified"} · {session?.site_name||session?.session_name||"No observing session"}</span>
+          <button type="button" disabled={!canQuery||targetCrossmatchBusy===o.id} onClick={()=>crossmatchObservation(o)}>{targetCrossmatchBusy===o.id?"Comparing with JPL…":"Compare this measured target with JPL"}</button>
+          {!canQuery&&<small>Requires ICRS coordinates and a linked observing session with actual latitude/longitude.</small>}
+          {targetMatches.map(m=><div className="discovery-track" key={m.id}>
+            <b>{m.matched_designation||"No close known-object candidate in the search window"} · {m.match_status.replaceAll("_"," ")}</b>
+            {m.angular_separation_arcsec!=null&&<small>Measured-to-predicted separation: {Number(m.angular_separation_arcsec).toFixed(3)} arcsec</small>}
+            {m.response_metadata?.predictedRaDeg!=null&&<small>Predicted ICRF: RA {Number(m.response_metadata.predictedRaDeg).toFixed(7)}° · Dec {Number(m.response_metadata.predictedDecDeg).toFixed(7)}°</small>}
+            {m.response_metadata?.visualMagnitude!=null&&<small>Predicted V magnitude: {m.response_metadata.visualMagnitude}</small>}
+            {m.response_metadata?.provisionalToleranceArcsec!=null&&<small>Screening tolerance: {m.response_metadata.provisionalToleranceArcsec} arcsec</small>}
+            <small>{m.response_metadata?.caveat||"A possible match is not confirmation of identity."}</small>
+          </div>)}
+        </article>;
+      })}
       {data.observations.length===0&&<p className="discovery-muted">Measurements will appear here after the first observation is saved.</p>}
     </section>
     <footer className="discovery-footer">Coordinates use degrees in the ICRS/J2000-compatible entry convention only when the observer's source supports that frame. Record the actual reference frame in notes until frame-aware astrometry import is implemented. Never submit these manually entered records to the MPC as validated astrometry without independent quality review.</footer>
