@@ -231,7 +231,7 @@ export default async function handler(req, res) {
         });
         if(!image||image.upload_status!=="validated") return res.status(404).json({error:"Validated private image not found."});
         if(!image.candidate_id) return res.status(409).json({error:"Link this image to a candidate before saving catalogue comparisons."});
-        if(image.plate_solve_status!=="solved"||!image.plate_solve_result?.centerRaDeg||image.plate_solve_result?.centerDecDeg==null||!Number(image.plate_solve_result.fieldRadiusDeg)) return res.status(409).json({error:"A successful plate solution with field centre and field radius is required."});
+        if(image.plate_solve_status!=="solved"||image.plate_solve_result?.centerRaDeg==null||image.plate_solve_result?.centerDecDeg==null||!Number(image.plate_solve_result.fieldRadiusDeg)) return res.status(409).json({error:"A successful plate solution with field centre and field radius is required."});
         if(!image.captured_at) return res.status(409).json({error:"This image has no observation timestamp. Add the capture time and re-upload the evidence."});
         const object=await inspectDiscoveryObject(image.storage_key);
         if(image.metadata?.storageEtag&&object.ETag!==image.metadata.storageEtag) return res.status(409).json({error:"Stored evidence changed after validation. Re-upload it before catalogue comparison."});
