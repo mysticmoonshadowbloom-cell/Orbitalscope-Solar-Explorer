@@ -212,3 +212,22 @@
 - Google satellite imagery is external and not guaranteed current; it cannot verify whether a small meteorite is present or has been removed.
 - No public user-submitted recovery claims, location sharing, automatic reverse geocoding, or specimen-collection authorization is implemented. Any Indian meteorite find should be reported to the Geological Survey of India and handled under applicable permissions.
 - Preview build and Android GPS/browser validation remain pending; production remains untouched.
+
+
+## Discovery Lab foundation — 2026-12-18
+
+- Added `database/migrations/002_discovery_lab.sql` with private, owner-scoped tables for observing sessions, candidates, astrometric observations, image metadata, catalogue matches and review history.
+- All six tables have forced Row-Level Security and owner policies using the existing transaction-local `app.user_id` identity.
+- Added `api/discovery.js` as one authenticated API route for listing a user's private records and creating candidates, observing sessions and measurements. Candidate ownership is checked before observation insertion; RA/Dec and geographic values are range-validated.
+- Added `src/DiscoveryLab.jsx` and responsive `src/discovery-lab.css`; integrated a Discovery Lab tab into the existing application navigation.
+- Initial interface supports candidate categories (asteroid, comet, meteor event), controlled review statuses, manual RA/Dec observations, positional uncertainty, magnitude, source references and a private evidence journal.
+- This is a private research-record foundation only. It does not yet upload or persist image bytes, perform plate solving, detect moving objects, query MPC automatically, fit orbits, triangulate meteor trajectories, or submit observations to MPC.
+- The migration is additive and is intended for the dedicated OrbitScope Preview database branch only. Production is not modified.
+- CI/build, Preview API checks, migration execution and authenticated end-to-end tests must pass before describing the feature as operational.
+
+### Discovery Lab scientific guardrails
+- A candidate record is not a discovery designation.
+- RA/Dec are celestial coordinates; they are not latitude/longitude.
+- Each observation needs a UTC timestamp, reference frame/epoch, measurement method and uncertainty before it can be treated as validated astrometry.
+- A single station's meteor observation cannot determine a reliable 3D atmospheric trajectory. Multi-station calibration and triangulation are required.
+- A possible meteorite fall area must be expressed with uncertainty, not as an exact recovery pin.
