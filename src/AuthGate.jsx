@@ -36,11 +36,11 @@ export default function AuthGate({ children }) {
       else if (currentMode === "signin") result = await authClient.signIn.email({ email: form.email.trim(), password: form.password, rememberMe: true });
       else if (currentMode === "forgot") result = await authClient.requestPasswordReset({ email: form.email.trim(), redirectTo: window.location.origin + "/?reset=1" });
       else result = await authClient.resetPassword({ newPassword: form.password, token });
-      if (result?.error) throw new Error(result.error.message || "Request failed.");
+      if (result?.error) { const authError = new Error(result.error.message || "Authentication request failed."); authError.status = result.error.status; authError.code = result.error.code; authError.statusText = result.error.statusText; throw authError; }
       if (currentMode === "signup") setMessage("Account created. Check your email if verification is enabled.");
       if (currentMode === "forgot") setMessage("If the account exists, a reset email will be sent.");
       if (currentMode === "reset") { window.history.replaceState({}, "", window.location.pathname); switchMode("signin"); setMessage("Password updated. Sign in with your new password."); }
-    } catch (e) { setError(e?.message || "Unable to complete the request."); }
+    } catch (e) { console.error("OrbitScope auth request failed", { mode: currentMode, status: e?.status, code: e?.code, message: e?.message }); const details = [e?.message, e?.code && `Code: ${e.code}`, e?.status && `HTTP ${e.status}`].filter(Boolean); setError(details.length ? details.join(" · ") : "Unable to complete the request."); }
     finally { setBusy(false); }
   }
 
