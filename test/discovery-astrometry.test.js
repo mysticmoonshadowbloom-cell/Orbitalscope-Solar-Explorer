@@ -91,3 +91,12 @@ test("linear apparent-motion fit estimates a constant tangent-plane rate and res
 test("linear apparent-motion fit refuses fewer than three observations",()=>{
   assert.equal(fitLinearApparentMotion([{observed_at:"2026-12-18T10:00:00Z",ra_deg:1,dec_deg:2}]).status,"insufficient_observations");
 });
+
+test("linear apparent-motion fit requires three distinct observation times",()=>{
+  const rows=[
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:10,dec_deg:0},
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:10.0001,dec_deg:0},
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:10.0002,dec_deg:0}
+  ];
+  assert.equal(fitLinearApparentMotion(rows).status,"insufficient_time_baseline");
+});
