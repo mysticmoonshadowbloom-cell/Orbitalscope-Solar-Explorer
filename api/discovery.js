@@ -1,6 +1,7 @@
 import { getAuthenticatedUser, withUserTransaction } from "../lib/user-db.js";
 import { createHash, randomUUID } from "node:crypto";
 import { detectImageFormat, parseFitsHeader, validateRasterSignature } from "../lib/discovery-image.js";
+import { validateTANWcs } from "../lib/discovery-astrometry.js";
 import { discoveryBucket, presignDiscoveryUpload, inspectDiscoveryObject, readDiscoveryHeader, presignDiscoveryDownload } from "../lib/discovery-storage.js";
 
 const jsonBody = (body) => typeof body === "string" ? JSON.parse(body) : body || {};
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
                           measurement_method, source_reference, notes, created_at
                    from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id]),
           db.query(`select id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,captured_at,image_format,
-                          upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,created_at
+                          upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,wcs_header,wcs_downloaded_at,created_at
                    from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id]),
           db.query(`select id,candidate_id,catalogue,matched_designation,angular_separation_arcsec,match_status,queried_at,response_metadata
                    from discovery_matches where user_id=$1 order by queried_at desc limit 200`,[user.id])
@@ -181,6 +182,29 @@ export default async function handler(req, res) {
         return res.status(202).json({ status:"queued",submissionId:String(submission.subid),message:"Image submitted privately to Astrometry.net for astrometric calibration." });
       }
 
+      if (action === "fetch-wcs") {
+        const imageId=String(body.imageId||"");
+        if(!/^[0-9a-f-]{36}$/i.test(imageId))return res.status(400).json({error:"Valid imageId is required."});
+        const image=await withUserTransaction(user.id,async db=>{
+          const r=await db.query("select id,upload_status,plate_solve_status,plate_solve_job_id,wcs_header,wcs_downloaded_at from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return r.rows[0]||null;
+        });
+        if(!image||image.upload_status!=="validated")return res.status(404).json({error:"Validated private image not found."});
+        if(image.plate_solve_status!=="solved"||!image.plate_solve_job_id)return res.status(409).json({error:"A completed Astrometry.net solution is required before retrieving its WCS file."});
+        if(image.wcs_header&&Object.keys(image.wcs_header).length>0)return res.status(200).json({stored:true,downloadedAt:image.wcs_downloaded_at,header:image.wcs_header});
+        const response=await fetch("https://nova.astrometry.net/wcs_file/"+encodeURIComponent(image.plate_solve_job_id),{signal:AbortSignal.timeout(30000)});
+        if(!response.ok)return res.status(502).json({error:"Astrometry.net WCS file could not be retrieved ("+response.status+")."});
+        const declared=Number(response.headers.get("content-length")||0);
+        if(declared>2*1024*1024)return res.status(413).json({error:"Astrometry.net WCS header exceeds the 2 MB safety limit."});
+        const bytes=new Uint8Array(await response.arrayBuffer());
+        if(bytes.byteLength>2*1024*1024)return res.status(413).json({error:"Astrometry.net WCS header exceeds the 2 MB safety limit."});
+        const parsed=parseFitsHeader(bytes,{headerOnly:true,maxHeaderBytes:131072});
+        const cards=parsed.cards||{};
+        const matrix=validateTANWcs(cards);
+        const header={...cards,_validation:{projection:"TAN/TAN-SIP",pixelScaleArcsec:matrix.pixelScaleArcsec,validatedAt:new Date().toISOString(),provider:"Astrometry.net WCS FITS"}};
+        await withUserTransaction(user.id,db=>db.query("update discovery_images set wcs_header=$1::jsonb,wcs_downloaded_at=now() where id=$2::uuid and user_id=$3",[JSON.stringify(header),imageId,user.id]));
+        return res.status(200).json({stored:true,header,downloadedAt:new Date().toISOString(),pixelScaleArcsec:matrix.pixelScaleArcsec});
+      }
       if (action === "plate-solve-status") {
         const imageId = String(body.imageId || "");
         if (!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({ error: "Valid imageId is required." });
