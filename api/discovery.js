@@ -265,7 +265,7 @@ export default async function handler(req, res) {
           const h=Math.floor(total),m=Math.floor((total-h)*60),sec=((total-h)*60-m)*60;
           return sign+String(h).padStart(2,"0")+"-"+String(m).padStart(2,"0")+"-"+sec.toFixed(2).padStart(5,"0");
         };
-        const obsTime=observedAt.toISOString().replace("T","_").replace(/\\.\\d{3}Z$/,"");
+        const obsTime=observedAt.toISOString().replace("T","_").replace(/\.\d{3}Z$/,"");
         const searchHalfWidthDeg=0.05;
         const raHalfWidth=Math.min(10,searchHalfWidthDeg/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),0.1));
         const paramsFor=kind=>{
