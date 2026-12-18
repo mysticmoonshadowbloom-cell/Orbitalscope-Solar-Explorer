@@ -20,7 +20,7 @@
 | Interactive 3D Solar System | Partial | Three.js scene, selectable bodies, drag rotation, zoom and pause/resume exist. Current body list and positions are illustrative, not a complete accurate ephemeris model. |
 | Sun and eight planets | Partial | Sun and eight planets are included in the 3D scene; relative scale/orbits are not physically scaled. |
 | Dwarf planets | Partial | Pluto, Ceres, Eris, Haumea and Makemake now appear in the illustrative object catalogue; ephemeris-backed positions and verified full fact sheets remain pending. |
-| Planet detail panels | Partial | Basic description, approximate distance, speed and period exist; requested physical facts/moons/atmosphere/composition are incomplete. |
+| Planet detail panels | Partial | Added searchable NASA-referenced fact sheets for all eight planets and five IAU-recognized dwarf planets, including diameter, mass where sourced, gravity where sourced, day/year, mean solar distance, moons, atmosphere and interior. Scientific completeness, data-version review and UI tests remain pending. |
 | Live orbital positions / JPL Horizons | Partial | Server-side Horizons vector adapter and manual lookup screen added for selected planets/Pluto. Not yet connected to 3D scene; returned vectors and query parameters require live Preview validation. |
 | Asteroid / NEO tracker | Partial | NASA NeoWs server proxy and in-app close-approach list added, with date-window and NASA hazard-flag filters, source links and private watchlist save action. Preview end-to-end feed test and orbit/uncertainty visualization remain pending. |
 | Potentially hazardous asteroid classification | Not started | No authoritative classification workflow or data model found. |
@@ -57,6 +57,16 @@
 - Applied the contract to NASA NeoWs and NASA Exoplanet Archive responses.
 - Existing top-level fields such as `source`, `sourceUrl`, `fetchedAt`, `items`, and Horizons result fields remain available for current UI compatibility.
 - This is a code implementation only. Live response shape, Vercel rewrite behavior and build status remain unverified until the queued Preview deployment completes.
+
+
+## Planetary fact sheets — 2026-12-18
+- Added `src/PlanetaryFacts.jsx` and `src/planetary-facts.css`; integrated them into the Object Explorer tab.
+- Includes the eight planets plus the five IAU-recognized dwarf planets: Ceres, Pluto, Haumea, Makemake and Eris.
+- Added search and Planet/Dwarf planet filters, selected-object fact panels, Tamil technical labels, and per-object NASA source links.
+- Captures diameter, mass when sourced, surface gravity when sufficiently grounded, rotation/day, orbital period, mean distance from the Sun, known moons, atmosphere and interior notes.
+- Explicitly labels approximate, unknown, evolving or shape-dependent values instead of fabricating precision. Haumea's diameter is marked as an approximate equatorial value; gas-giant moon counts are referred to current catalogues because they can change.
+- Reference sources include NASA NSSDC Planetary Fact Sheet and NASA Science pages for dwarf planets and planet sizes. Values are rounded educational references, not a substitute for current mission ephemerides.
+- Live deployment/build and Android UI validation remain pending.
 
 ## Deployment-limit remediation
 - Vercel Hobby permits at most 12 Serverless Functions per deployment. The initial 14 API route files exceeded this limit.
