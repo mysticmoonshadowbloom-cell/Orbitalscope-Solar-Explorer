@@ -201,3 +201,14 @@
 - Added open hyperbolic conic rendering for comet solutions with eccentricity >= 1 and a valid perihelion distance; elliptical comet solutions remain closed paths. This avoids drawing a false closed ellipse for hyperbolic objects.
 - Latest successful CI run: GitHub Actions run #251; all four unit tests and the Vite build passed on commit `c653b3f` after the hyperbolic-orbit refinements.
 - JPL vector parsing uses `CSV_FORMAT=YES`, `VEC_TABLE=2`, Ecliptic J2000, heliocentric centre 500@10, AU and AU/day. See the official JPL Horizons API reference.
+
+
+## Impact Location & Recovery Tracker — 2026-12-18
+- Added `src/RecoveryTracker.jsx` and responsive `src/recovery-tracker.css`, integrated as a dedicated Impact & Recovery navigation view.
+- Reads browser GPS only after an explicit user action; supports manual latitude/longitude fallback. Observer coordinates remain in component state and are not persisted to the OrbitScope database.
+- Loads CNEOS fireball reports and the historical NASA Open Data / Meteoritical Society meteorite recovery catalogue through existing server routes.
+- Calculates great-circle distance from the observer to historical recovery coordinates and reported fireball event coordinates; supports radius filtering, Google Maps links, satellite basemap links and driving directions.
+- Scientific guardrail: CNEOS fireball coordinates refer to the reported peak-brightness atmospheric event, not a confirmed ground-impact point. Historical recovery records do not prove the specimen remains at the site. Meteor-shower radiant information is not represented as a ground-fall location.
+- Google satellite imagery is external and not guaranteed current; it cannot verify whether a small meteorite is present or has been removed.
+- No public user-submitted recovery claims, location sharing, automatic reverse geocoding, or specimen-collection authorization is implemented. Any Indian meteorite find should be reported to the Geological Survey of India and handled under applicable permissions.
+- Preview build and Android GPS/browser validation remain pending; production remains untouched.
