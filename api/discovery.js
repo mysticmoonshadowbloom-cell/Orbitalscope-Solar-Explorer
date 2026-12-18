@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
     if (req.method === "GET") {
       const data = await withUserTransaction(user.id, async (db) => {
-        const [candidates, sessions, observations, images] = await Promise.all([
+        const [candidates, sessions, observations, images, matches] = await Promise.all([
           db.query(`select c.id, c.candidate_type, c.provisional_name, c.status, c.source,
                           c.external_designation, c.first_detected_at, c.notes, c.created_at, c.updated_at,
                           count(o.id)::int as observation_count,
@@ -35,9 +35,11 @@ export default async function handler(req, res) {
                    from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id]),
           db.query(`select id,candidate_id,observation_id,file_name,media_type,byte_size,sha256,captured_at,image_format,
                           upload_status,fits_valid,fits_header,plate_solve_status,plate_solve_result,created_at
-                   from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id])
+                   from discovery_images where user_id = $1 order by created_at desc limit 100`, [user.id]),
+          db.query(`select id,candidate_id,catalogue,matched_designation,angular_separation_arcsec,match_status,queried_at,response_metadata
+                   from discovery_matches where user_id=$1 order by queried_at desc limit 200`,[user.id])
         ]);
-        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows, plateSolveConfigured: Boolean(process.env.ASTROMETRY_NET_API_KEY) };
+        return { candidates: candidates.rows, sessions: sessions.rows, observations: observations.rows, images: images.rows, matches: matches.rows, plateSolveConfigured: Boolean(process.env.ASTROMETRY_NET_API_KEY) };
       });
       return res.status(200).json({ ...data, private: true, schemaVersion: "discovery.v1" });
     }
@@ -214,6 +216,82 @@ export default async function handler(req, res) {
         }
         await withUserTransaction(user.id,db=>db.query("update discovery_images set plate_solve_status='solving',plate_solve_job_id=$1 where id=$2::uuid and user_id=$3",[jobId,imageId,user.id]));
         return res.status(200).json({status:"solving",jobId});
+      }
+
+      if (action === "catalogue-crossmatch") {
+        const imageId=String(body.imageId||"");
+        const latitude=Number(body.latitude),longitude=Number(body.longitude),altitudeM=body.altitudeM==null||body.altitudeM===""?0:Number(body.altitudeM);
+        const magnitudeLimit=body.magnitudeLimit==null||body.magnitudeLimit===""?22:Number(body.magnitudeLimit);
+        if(!/^[0-9a-f-]{36}$/i.test(imageId)) return res.status(400).json({error:"Valid imageId is required."});
+        if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180||!Number.isFinite(altitudeM)||altitudeM < -500||altitudeM>10000) return res.status(400).json({error:"Valid observing-site latitude, longitude and altitude are required."});
+        if(!Number.isFinite(magnitudeLimit)||magnitudeLimit<5||magnitudeLimit>30) return res.status(400).json({error:"Magnitude limit must be between 5 and 30."});
+        const image=await withUserTransaction(user.id,async db=>{
+          const r=await db.query("select id,candidate_id,captured_at,upload_status,storage_key,metadata,plate_solve_status,plate_solve_result from discovery_images where id=$1::uuid and user_id=$2",[imageId,user.id]);
+          return r.rows[0]||null;
+        });
+        if(!image||image.upload_status!=="validated") return res.status(404).json({error:"Validated private image not found."});
+        if(!image.candidate_id) return res.status(409).json({error:"Link this image to a candidate before saving catalogue comparisons."});
+        if(image.plate_solve_status!=="solved"||!image.plate_solve_result?.centerRaDeg||image.plate_solve_result?.centerDecDeg==null||!Number(image.plate_solve_result.fieldRadiusDeg)) return res.status(409).json({error:"A successful plate solution with field centre and field radius is required."});
+        if(!image.captured_at) return res.status(409).json({error:"This image has no observation timestamp. Add the capture time and re-upload the evidence."});
+        const object=await inspectDiscoveryObject(image.storage_key);
+        if(image.metadata?.storageEtag&&object.ETag!==image.metadata.storageEtag) return res.status(409).json({error:"Stored evidence changed after validation. Re-upload it before catalogue comparison."});
+        const observedAt=new Date(image.captured_at);
+        if(Number.isNaN(observedAt.getTime())) return res.status(400).json({error:"Image capture timestamp is invalid."});
+        const calibration=image.plate_solve_result;
+        const ra=Number(calibration.centerRaDeg),dec=Number(calibration.centerDecDeg),radius=Number(calibration.fieldRadiusDeg);
+        if(!Number.isFinite(ra)||ra<0||ra>=360||!Number.isFinite(dec)||dec < -90||dec>90||!Number.isFinite(radius)||radius<=0||radius>10) return res.status(422).json({error:"Plate-solution field geometry is outside supported limits."});
+        const sex=(value,isRa=false)=>{
+          const sign=value<0?"M":"",absolute=Math.abs(value);
+          const total=isRa?absolute/15:absolute;
+          const h=Math.floor(total),m=Math.floor((total-h)*60),sec=((total-h)*60-m)*60;
+          return sign+String(h).padStart(2,"0")+"-"+String(m).padStart(2,"0")+"-"+sec.toFixed(2).padStart(5,"0");
+        };
+        const obsTime=observedAt.toISOString().replace("T","_").replace(/\.\d{3}Z$/,"");
+        const raHalfWidth=Math.min(10,radius/Math.max(Math.abs(Math.cos(dec*Math.PI/180)),0.1));
+        const paramsFor=(kind)=>{
+          const q=new URLSearchParams({
+            "sb-kind":kind,lat:String(latitude),lon:String(longitude),alt:String(altitudeM/1000),
+            "obs-time":obsTime,"fov-ra-center":sex(ra,true),"fov-dec-center":sex(dec),
+            "fov-ra-hwidth":String(raHalfWidth),"fov-dec-hwidth":String(radius),
+            "vmag-lim":String(magnitudeLimit),"mag-required":"true","two-pass":"true",
+            "suppress-first-pass":"true","req-elem":"false"
+          });
+          return "https://ssd-api.jpl.nasa.gov/sb_ident.api?"+q.toString();
+        };
+        const [asteroids,comets]=await Promise.all(["a","c"].map(async kind=>{
+          const response=await fetch(paramsFor(kind),{signal:AbortSignal.timeout(60000)});
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.error) throw new Error("JPL catalogue query failed ("+response.status+"): "+String(payload.error||"service unavailable").slice(0,220));
+          const fields=payload.fields_second||payload.fields_first||[];
+          const rows=payload.data_second_pass||payload.data_first_pass||[];
+          return {kind,version:payload.signature?.version||null,source:payload.signature?.source||"NASA/JPL Small-Body Identification API",observer:payload.observer||null,fields,rows};
+        }));
+        const normalise=(result)=>{
+          const index=Object.fromEntries(result.fields.map((field,i)=>[field,i]));
+          return result.rows.map(row=>({
+            designation:row[index["Object name"]]||"Unlabelled catalogue object",
+            ra:row[index["Astrometric RA (hh:mm:ss)"]]||null,
+            dec:row[index['Astrometric Dec (dd mm\'ss")']]||null,
+            separationArcsec:Number(row[index['Dist. from center Norm (")']]),
+            visualMagnitude:Number(row[index["Visual magnitude (V)"]]),
+            raRateDegPerSec:Number(row[index["RA rate (deg/s)"]]),
+            decRateDegPerSec:Number(row[index["Dec rate (deg/s)"]])
+          }));
+        };
+        const result={provider:"NASA/JPL Small-Body Identification API",queriedAt:new Date().toISOString(),observationTime:observedAt.toISOString(),fieldCenter:{raDeg:ra,decDeg:dec},fieldRadiusDeg:radius,observer:{latitude,longitude,altitudeM},magnitudeLimit,asteroids:normalise(asteroids),comets:normalise(comets),method:"two-pass field-of-view identification using the image plate-solution centre and exposure time",caveat:"A catalogue match is a predicted known object in the field, not proof that a particular detected pixel track is that object. Compare the measured target position, motion and uncertainty before classifying it."};
+        await withUserTransaction(user.id,async db=>{
+          await db.query("delete from discovery_matches where candidate_id=$1::uuid and user_id=$2 and catalogue='NASA/JPL SB Ident' ",[image.candidate_id,user.id]);
+          const all=[...result.asteroids.map(x=>({...x,kind:"asteroid"})),...result.comets.map(x=>({...x,kind:"comet"}))];
+          if(!all.length){
+            await db.query("insert into discovery_matches (user_id,candidate_id,catalogue,match_status,response_metadata) values ($1,$2,'NASA/JPL SB Ident','no_match',$3::jsonb)",[user.id,image.candidate_id,JSON.stringify({queriedAt:result.queriedAt,observationTime:result.observationTime,fieldCenter:result.fieldCenter,fieldRadiusDeg:radius,magnitudeLimit,method:result.method})]);
+          }else{
+            for(const match of all.slice(0,100)){
+              await db.query("insert into discovery_matches (user_id,candidate_id,catalogue,matched_designation,angular_separation_arcsec,match_status,response_metadata) values ($1,$2,'NASA/JPL SB Ident',$3,$4,'possible_match',$5::jsonb)",
+                [user.id,image.candidate_id,match.designation,Number.isFinite(match.separationArcsec)?match.separationArcsec:null,JSON.stringify({kind:match.kind,ra:match.ra,dec:match.dec,visualMagnitude:Number.isFinite(match.visualMagnitude)?match.visualMagnitude:null,raRateDegPerSec:Number.isFinite(match.raRateDegPerSec)?match.raRateDegPerSec:null,decRateDegPerSec:Number.isFinite(match.decRateDegPerSec)?match.decRateDegPerSec:null,queriedAt:result.queriedAt,observationTime:result.observationTime})]);
+            }
+          }
+        });
+        return res.status(200).json(result);
       }
 
       if (action === "candidate") {
