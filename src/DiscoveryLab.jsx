@@ -3,7 +3,7 @@ import "./discovery-lab.css";
 import { detectMovingSources } from "./discovery-science.js";
 import { decodeFitsImage, extractCentroids, pixelToSky } from "../lib/discovery-astrometry.js";
 import { buildAdesReviewPsv } from "./discovery-ades.js";
-import { angularTrackMetrics } from "./discovery-track.js";
+import { angularTrackMetrics, fitLinearApparentMotion } from "./discovery-track.js";
 
 const localInputNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
 const blankCandidate = { candidateType: "asteroid", provisionalName: "", source: "manual", firstDetectedAt: "", notes: "" };
@@ -396,8 +396,10 @@ export default function DiscoveryLab() {
       <button type="button" disabled={!data.observations.some(o=>o.ra_deg!=null&&o.dec_deg!=null)} onClick={exportAdesDraft}>Export ADES PSV review draft</button>
       <small className="discovery-muted">Draft only. Do not invent an observatory code or catalogue. MPC schema validation and scientific review are required before submission.</small>
       {data.candidates.map(candidate=>{
-        const metrics=angularTrackMetrics(data.observations.filter(o=>o.candidate_id===candidate.id));
+        const candidateObservations=data.observations.filter(o=>o.candidate_id===candidate.id);
+        const metrics=angularTrackMetrics(candidateObservations);
         if(metrics.pairs.length===0)return null;
+        const fit=fitLinearApparentMotion(candidateObservations);
         const last=metrics.pairs[metrics.pairs.length-1];
         return <article className="discovery-motion-results" key={"track-"+candidate.id}>
           <b>{candidate.provisional_name||"Candidate"} · provisional angular motion</b>
@@ -405,6 +407,12 @@ export default function DiscoveryLab() {
           <span>Latest interval: {last.separationArcsec.toFixed(3)}″ over {(last.elapsedSeconds/60).toFixed(2)} min</span>
           <span>Apparent rate: {last.rateArcsecPerMinute.toFixed(3)}″/min · position angle {last.positionAngleDeg.toFixed(1)}°</span>
           <span>{last.combinedCentroidUncertaintyArcsec==null?"Combined centroid uncertainty unavailable":"Combined centroid-only uncertainty "+last.combinedCentroidUncertaintyArcsec.toFixed(3)+"″"}</span>
+          {fit.status==="preliminary_linear_fit"&&<div className="discovery-track">
+            <b>Orbit-fitting preparation · weighted linear sky-plane fit</b>
+            <span>East {fit.eastRateArcsecPerMinute.toFixed(4)}″/min · North {fit.northRateArcsecPerMinute.toFixed(4)}″/min</span>
+            <span>Fit residual RMS {fit.rmsResidualArcsec.toFixed(3)}″ · {fit.count} positions · {fit.baselineMinutes.toFixed(1)} min baseline</span>
+            <small>{fit.caveat}</small>
+          </div>}
           <small>Preliminary spherical-coordinate difference only. Not an orbit, not a confirmed moving object, and not a substitute for time-standard, WCS and systematic-error validation.</small>
         </article>;
       })}
