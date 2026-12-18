@@ -31,7 +31,7 @@ export default async function handler(req, res) {
           db.query(`select id, session_name, site_name, latitude, longitude, elevation_m,
                           instrument, camera, started_at, ended_at, conditions, created_at
                    from discovery_sessions where user_id = $1 order by started_at desc limit 50`, [user.id]),
-          db.query(`select id, candidate_id, session_id, observed_at, ra_deg, dec_deg,
+          db.query(`select id, candidate_id, session_id, image_id, observed_at, ra_deg, dec_deg,
                           positional_uncertainty_arcsec, magnitude, photometric_band, coordinate_frame, equinox,
                           measurement_method, source_reference, notes, created_at
                    from discovery_observations where user_id = $1 order by observed_at desc limit 200`, [user.id]),
@@ -457,13 +457,12 @@ export default async function handler(req, res) {
           if (!owned.rowCount) return null;
           const result = await db.query(
             `insert into discovery_observations
-             (user_id,candidate_id,session_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-             returning id,candidate_id,session_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes`,
-            [user.id,candidateId,sessionId,observedAt,ra,dec,uncertainty,magnitude,String(body.band || "").slice(0,20)||null,coordinateFrame,equinox,
+             (user_id,candidate_id,session_id,image_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+             returning id,candidate_id,session_id,image_id,observed_at,ra_deg,dec_deg,positional_uncertainty_arcsec,magnitude,photometric_band,coordinate_frame,equinox,measurement_method,source_reference,notes`,
+            [user.id,candidateId,sessionId,imageId,observedAt,ra,dec,uncertainty,magnitude,String(body.band || "").slice(0,20)||null,coordinateFrame,equinox,
              String(body.method || "manual").slice(0,60),String(body.sourceReference || "").slice(0,500)||null,String(body.notes || "").slice(0,2000)||null]
           );
-          if(imageId) await db.query("update discovery_images set observation_id=$1::uuid where id=$2::uuid and user_id=$3",[result.rows[0].id,imageId,user.id]);
           await db.query("update discovery_candidates set updated_at = now(), status = case when status = 'detected' then 'awaiting_review' else status end where id = $1::uuid and user_id = $2", [candidateId,user.id]);
           return result.rows[0];
         });
