@@ -1,5 +1,5 @@
 const pad=(value,width=2)=>String(value).padStart(width,"0");
-const clean=value=>String(value??"").replace(/[|\\r\\n]/g," ").trim();
+const clean=value=>String(value??"").replace(/[|\r\n]/g," ").trim();
 
 function formatRa(degrees){
   const hours=((degrees/15)%24+24)%24;
