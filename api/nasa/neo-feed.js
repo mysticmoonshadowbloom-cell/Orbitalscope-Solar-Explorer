@@ -23,6 +23,7 @@ export default async function handler(req, res) {
           missDistanceAu: Number(approach.miss_distance?.astronomical) || null, orbitingBody: approach.orbiting_body || null } };
     }).sort((a,b) => (a.closeApproach.epoch || 0) - (b.closeApproach.epoch || 0));
     res.setHeader("Cache-Control", "s-maxage=1800, stale-while-revalidate=3600");
-    return res.status(200).json({ source:"NASA Near Earth Object Web Service (NeoWs)",sourceUrl:"https://api.nasa.gov/neo/",fetchedAt:new Date().toISOString(),window:{start:isoDate(start),end:isoDate(end),days},count:items.length,items });
+    const fetchedAt=new Date().toISOString();
+    return res.status(200).json(withAstronomyContract({ source:"NASA Near Earth Object Web Service (NeoWs)",sourceUrl:"https://api.nasa.gov/neo/",fetchedAt,window:{start:isoDate(start),end:isoDate(end),days},count:items.length,items },{provider:"NASA/JPL Near-Earth Object Web Service",temporalBasis:"published close-approach predictions within the requested UTC date window",epoch:{start:isoDate(start),end:isoDate(end)},units:{estimatedDiameterKm:"km",relativeVelocityKmS:"km/s",missDistanceKm:"km",missDistanceAu:"AU","closeApproach.epoch":"Unix milliseconds"},uncertainty:"This feed response does not expose orbit covariance or close-approach uncertainty.",limitations:["Potentially hazardous is NASA's classification flag, not an impact prediction.","Only the nearest returned close-approach record per object is shown.","The requested window is UTC and limited to seven days."]}));
   } catch(error) { console.error("OrbitScope NASA NEO feed failed:",error.message); return res.status(502).json({error:error.message || "NASA NEO feed is temporarily unavailable."}); }
 }
