@@ -340,7 +340,7 @@ export default function DiscoveryLab() {
           <label>Observing session for this exposure
             <select value={astrometrySessions[image.id]||""} onChange={e=>setAstrometrySessions(old=>({...old,[image.id]:e.target.value}))}>
               <option value="">Select the actual observing session</option>
-              {data.sessions.filter(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at))).map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null||session.elevation_m==null?"site coordinates/elevation missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)+", "+Number(session.elevation_m)+" m}</option>)}
+              {data.sessions.filter(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at))).map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null||session.elevation_m==null?"site coordinates/elevation missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)+", "+Number(session.elevation_m)+" m"}</option>)}
             </select>
           </label>
           {!data.sessions.length&&<small>Create an observing session with the actual telescope latitude, longitude and elevation before saving a target measurement.</small>}
