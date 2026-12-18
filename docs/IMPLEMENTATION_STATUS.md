@@ -237,3 +237,8 @@
 - Added `docs/DISCOVERY_LAB_WORKFLOW.md` documenting observation contracts, candidate-state guardrails, asteroid/comet processing, meteor triangulation, security and remaining implementation phases.
 - Latest code is committed on `feature/auth-foundation`. Vercel currently has no Preview deployment record for the latest commit; the repository's Vercel status check reports a build-rate-limit/upgrade URL. Do not treat the latest source as deployed.
 - The successful GitHub Actions build was for the earlier foundation commit before the final session/review UI refinements. The latest refinements still need a fresh CI run and Preview smoke test.
+
+
+- Added the additive `003_discovery_astrometry_frame.sql` migration and applied it to the same Preview branch. Observation records now include a controlled coordinate-frame field and optional equinox/epoch label.
+- Observation records can now be associated with an observing session owned by the same authenticated user. API validation rejects cross-user session references.
+- The local date/time input defaults were corrected to display device-local time before converting submitted values to UTC.
