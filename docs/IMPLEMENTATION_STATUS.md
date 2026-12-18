@@ -258,3 +258,8 @@
 - Added unit tests for FITS header validation, raster signatures, format detection, linear moving-source tracks and observation timestamp ordering.
 - Production database, storage and environment variables were not modified.
 - Latest source requires a fresh GitHub Actions run and a new Vercel Preview deployment. Do not describe it as deployed until both are verified.
+
+
+- Added short-lived authenticated download URLs for validated evidence. Stored S3 ETags are checked before download and plate-solving to detect post-validation object replacement.
+- Mobile raster screening downsamples images to a maximum 2048-pixel side to bound Android memory use. Reported positions remain resampled pixel coordinates.
+- Added an explicit note that the compact point-source screen does not automatically detect diffuse comet coma/tail morphology.
