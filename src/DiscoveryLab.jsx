@@ -340,10 +340,11 @@ export default function DiscoveryLab() {
           <label>Observing session for this exposure
             <select value={astrometrySessions[image.id]||""} onChange={e=>setAstrometrySessions(old=>({...old,[image.id]:e.target.value}))}>
               <option value="">Select the actual observing session</option>
-              {data.sessions.map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null?"site coordinates missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)}</option>)}
+              {data.sessions.filter(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at))).map(session=><option key={session.id} value={session.id}>{session.session_name} · {session.latitude==null||session.longitude==null?"site coordinates missing":Number(session.latitude).toFixed(3)+", "+Number(session.longitude).toFixed(3)}</option>)}
             </select>
           </label>
           {!data.sessions.length&&<small>Create an observing session with the actual telescope site coordinates before saving a target measurement.</small>}
+          {!!data.sessions.length&&!data.sessions.some(session=>new Date(session.started_at)<=new Date(image.captured_at)&&(!session.ended_at||new Date(session.ended_at)>=new Date(image.captured_at)))&&<small>No saved observing session covers this exposure time. Create or correct the session time range before saving.</small>}
           <b>FITS astrometry · {astrometryResults[image.id].sources.length} source(s) measured</b>
           <small>{astrometryResults[image.id].width} × {astrometryResults[image.id].height}px · BITPIX {astrometryResults[image.id].bitpix} · background {astrometryResults[image.id].background.toFixed(2)} · noise σ {astrometryResults[image.id].noiseSigma.toFixed(2)}</small>
           {astrometryResults[image.id].sources.slice(0,80).map(source=><article className="discovery-track" key={source.index}>
