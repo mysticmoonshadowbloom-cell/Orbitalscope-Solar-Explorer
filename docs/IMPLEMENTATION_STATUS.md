@@ -242,3 +242,19 @@
 - Added the additive `003_discovery_astrometry_frame.sql` migration and applied it to the same Preview branch. Observation records now include a controlled coordinate-frame field and optional equinox/epoch label.
 - Observation records can now be associated with an observing session owned by the same authenticated user. API validation rejects cross-user session references.
 - The local date/time input defaults were corrected to display device-local time before converting submitted values to UTC.
+
+
+## Discovery Lab image-processing stage — 2026-12-18
+
+- Created private Neon Object Storage bucket `orbitscope-discovery-private` on OrbitScope Preview branch `preview/feature/auth-foundation`; production storage was not touched.
+- Created a branch-scoped storage credential with read/write scope and expiry 2027-03-18. Its values were added as encrypted Vercel Preview-only environment variables, restricted to `feature/auth-foundation`. No storage secrets are included in source code.
+- Added the S3 client helpers using the branch's Neon endpoint and credentials. Browser upload uses 10-minute signed PUT URLs and a restricted CORS allowlist for the stable Preview origin, current Vercel deployment origin and local development.
+- Added migration `004_discovery_image_ingestion.sql` and applied it only to the Preview database. It extends image metadata with upload status, format, FITS validation, header summary and plate-solving job fields.
+- Added authenticated upload-intent, upload-confirmation and short-lived download URL actions. Object keys are server-generated and scoped to the authenticated user's hashed prefix.
+- FITS validation checks the primary header, END card, BITPIX, NAXIS, dimensions, 2880-byte header/data blocks and declared image-data length. PNG/JPEG/WebP uploads are checked against their file signatures. Maximum file size is 100 MB.
+- Added browser-side SHA-256 calculation, recorded as client-computed metadata (not independently re-hashed by the server).
+- Added Astrometry.net server-side submission and polling integration. Images are submitted with `publicly_visible: "n"`; the image is still transmitted to that external service for processing. `ASTROMETRY_NET_API_KEY` is not yet configured, so plate-solving is not active until the user adds it as an encrypted Preview-only Vercel variable.
+- Added three-frame registered-raster screening for bright moving point sources and a save-as-provisional-candidate action. It does not calculate RA/Dec or an orbit and is not an official detection.
+- Added unit tests for FITS header validation, raster signatures, format detection, linear moving-source tracks and observation timestamp ordering.
+- Production database, storage and environment variables were not modified.
+- Latest source requires a fresh GitHub Actions run and a new Vercel Preview deployment. Do not describe it as deployed until both are verified.
