@@ -257,8 +257,8 @@ export default async function handler(req, res) {
         if(!observation) return res.status(404).json({error:"Observation or its linked observing session was not found."});
         if(observation.ra_deg==null||observation.dec_deg==null) return res.status(409).json({error:"This observation has no measured RA/Dec."});
         if(observation.coordinate_frame!=="ICRS") return res.status(409).json({error:"Per-target JPL matching currently requires ICRS coordinates. FK5/apparent/unspecified frames need a documented frame conversion before comparison."});
-        const latitude=Number(observation.latitude),longitude=Number(observation.longitude),altitudeM=observation.elevation_m==null?0:Number(observation.elevation_m);
-        if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180||!Number.isFinite(altitudeM)||altitudeM < -500||altitudeM>10000) return res.status(409).json({error:"The linked observing session has missing or invalid geodetic site coordinates."});
+        const latitude=Number(observation.latitude),longitude=Number(observation.longitude),altitudeM=observation.elevation_m==null?NaN:Number(observation.elevation_m);
+        if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180||!Number.isFinite(altitudeM)||altitudeM < -500||altitudeM>10000) return res.status(409).json({error:"The linked observing session must include valid geodetic latitude, longitude and telescope elevation."});
         const observedAt=new Date(observation.observed_at),ra=Number(observation.ra_deg),dec=Number(observation.dec_deg);
         const sex=(value,isRa=false)=>{
           const sign=value<0?"M":"",absolute=Math.abs(value),total=isRa?absolute/15:absolute;
