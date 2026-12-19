@@ -78,6 +78,7 @@ export function triangulateFireballPoint(observations,options={}){
   }
   const rows=stationRows;
   const ignoredDuplicateStations=validRows.length-rows.length;
+  if(validRows.length<2)return {status:"insufficient_sightlines",required:2,usable:validRows.length,message:"At least two observations with valid time, observer coordinates, azimuth, elevation and station altitude are required."};
   if(rows.length<2)return {status:"insufficient_distinct_stations",required:2,usable:rows.length,ignoredDuplicateStations,message:"At least two distinct observer stations separated by 1 km or more are required. Multiple witnesses at one station do not provide independent triangulation geometry."};
   const times=rows.map(o=>Date.parse(o.time)),spread=(Math.max(...times)-Math.min(...times))/1000;
   if(spread>maxTimeDifferenceSeconds)return {status:"not_time_synchronized",timeSpreadSeconds:spread,allowedSeconds:maxTimeDifferenceSeconds,message:"Sightlines are not sufficiently synchronized to represent the same atmospheric point. Do not combine different moments of a moving fireball."};
