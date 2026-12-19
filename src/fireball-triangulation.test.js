@@ -14,8 +14,11 @@ function observation(station,target,time="2026-12-19T10:00:00.000Z"){
 test("triangulates a synthetic synchronized atmospheric point",()=>{
  const target=[0,0,80000];
  const rows=[observation([0,-1,0],target),observation([0,1,0],target),observation([1,0,0],target)];
+ rows.push({...rows[0],azimuth:rows[0].azimuth+0.1});
  const result=triangulateFireballPoint(rows);
  assert.equal(result.status,"preliminary_atmospheric_point");
+ assert.equal(result.observerCount,3);
+ assert.equal(result.ignoredDuplicateStations,1);
  assert.ok(Math.abs(result.location.latitude)<0.02);
  assert.ok(Math.abs(result.location.longitude)<0.02);
  assert.ok(Math.abs(result.location.altitudeM-80000)<250);
