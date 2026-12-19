@@ -22,10 +22,10 @@ test("triangulates a synthetic synchronized atmospheric point",()=>{
  assert.ok(result.rmsMissDistanceM<10);
 });
 test("rejects unsynchronized witness measurements",()=>{
- const rows=[{lat:0,lon:-1,azimuth:90,elevation:20,time:"2026-12-19T10:00:00Z"},{lat:0,lon:1,azimuth:270,elevation:20,time:"2026-12-19T10:00:03Z"}];
+ const rows=[{lat:0,lon:-1,stationAltitudeM:0,azimuth:90,elevation:20,time:"2026-12-19T10:00:00Z"},{lat:0,lon:1,stationAltitudeM:0,azimuth:270,elevation:20,time:"2026-12-19T10:00:03Z"}];
  assert.equal(triangulateFireballPoint(rows).status,"not_time_synchronized");
 });
 test("rejects azimuth-only records",()=>{
- const rows=[{lat:0,lon:-1,azimuth:90,time:"2026-12-19T10:00:00Z"},{lat:0,lon:1,azimuth:270,time:"2026-12-19T10:00:00Z"}];
+ const rows=[{lat:0,lon:-1,stationAltitudeM:0,azimuth:90,time:"2026-12-19T10:00:00Z"},{lat:0,lon:1,stationAltitudeM:0,azimuth:270,time:"2026-12-19T10:00:00Z"}];
  assert.equal(triangulateFireballPoint(rows).status,"insufficient_sightlines");
 });
