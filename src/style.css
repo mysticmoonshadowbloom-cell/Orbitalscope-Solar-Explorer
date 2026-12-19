@@ -84,3 +84,22 @@ header{flex-wrap:wrap;gap:12px}
 .hero aside,.detail,.card,.scene-wrap{background:rgba(3,5,11,.72);backdrop-filter:blur(13px)}
 @media(max-width:760px){.theme-picker{width:100%;margin:0;justify-content:space-between}.theme-picker span{width:100%;padding:2px 5px}.theme-picker button{flex:1;padding:9px 5px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.app:before,.app:after{transition:none}}
+
+/* Supernova Dark is the default: near-black canvas with controlled luminous gas clouds */
+.app[data-space-theme="supernova"]:before{background-color:#000!important;background-image:
+radial-gradient(1px 1px at 7% 12%,#fff 98%,transparent),
+radial-gradient(1px 1px at 19% 67%,#d7e9ff 98%,transparent),
+radial-gradient(2px 2px at 33% 31%,#fff 98%,transparent),
+radial-gradient(1px 1px at 48% 82%,#fff 98%,transparent),
+radial-gradient(1px 1px at 61% 18%,#c8ddff 98%,transparent),
+radial-gradient(2px 2px at 77% 56%,#fff 98%,transparent),
+radial-gradient(1px 1px at 91% 26%,#fff 98%,transparent),
+radial-gradient(ellipse 22% 10% at 72% 28%,rgba(255,91,42,.20),transparent 75%),
+radial-gradient(ellipse 38% 14% at 67% 30%,rgba(139,38,111,.18),transparent 78%);
+background-size:340px 290px,340px 290px,340px 290px,340px 290px,340px 290px,340px 290px,340px 290px,100% 100%,100% 100%}
+.app[data-space-theme="supernova"]:after{opacity:.82;filter:blur(42px);background:
+radial-gradient(ellipse 23% 12% at 72% 28%,rgba(255,95,38,.24),transparent 72%),
+radial-gradient(ellipse 42% 16% at 68% 30%,rgba(153,36,116,.22),transparent 76%),
+radial-gradient(ellipse 35% 17% at 29% 72%,rgba(62,66,168,.20),transparent 74%),
+radial-gradient(ellipse 25% 13% at 17% 24%,rgba(255,167,58,.11),transparent 76%),
+linear-gradient(180deg,rgba(0,0,0,.10),rgba(0,0,0,.35))}
