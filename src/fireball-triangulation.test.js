@@ -45,3 +45,14 @@ test("rejects blank coordinates instead of coercing them to zero",()=>{
  assert.equal(result.status,"preliminary_atmospheric_point");
  assert.equal(result.observerCount,2);
 });
+
+test("does not treat multiple witnesses at one station as independent triangulation geometry",()=>{
+ const sameStation=[
+  {lat:10,lon:20,stationAltitudeM:100,azimuth:90,elevation:30,time:"2026-12-19T10:00:00Z"},
+  {lat:10.0001,lon:20.0001,stationAltitudeM:100,azimuth:91,elevation:31,time:"2026-12-19T10:00:00Z"}
+ ];
+ const result=triangulateFireballPoint(sameStation);
+ assert.equal(result.status,"insufficient_distinct_stations");
+ assert.equal(result.usable,1);
+ assert.equal(result.ignoredDuplicateStations,1);
+});
