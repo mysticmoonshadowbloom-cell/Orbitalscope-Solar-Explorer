@@ -40,7 +40,7 @@ const iso = (value) => {
 const numberOrNull = (value) => value === "" || value === null || value === undefined ? null : Number(value);
 const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 
-export default async function handler(req, res) {
+async function recoveryHandler(req, res) {
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) return res.status(401).json({ error: "Authentication required" });
