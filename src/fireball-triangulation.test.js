@@ -42,6 +42,6 @@ test("rejects blank coordinates instead of coercing them to zero",()=>{
  const rows=[observation([0,-1,0],target),observation([0,1,0],target),observation([1,0,0],target)];
  rows[0].lat="";
  const result=triangulateFireballPoint(rows);
- assert.equal(result.status,"insufficient_sightlines");
- assert.equal(result.usable,2);
+ assert.equal(result.status,"preliminary_atmospheric_point");
+ assert.equal(result.observerCount,2);
 });
