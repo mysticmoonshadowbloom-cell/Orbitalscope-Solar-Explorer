@@ -4,6 +4,10 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/api/recovery",
+      "destination": "/api/health?resource=recovery"
+    },
+    {
       "source": "/api/auth/sign-up/email",
       "destination": "/api/auth/get-session?__authPath=/api/auth/sign-up/email"
     },
