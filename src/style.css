@@ -54,3 +54,33 @@ radial-gradient(ellipse 28% 15% at 92% 91%,rgba(30,95,115,.18),transparent 72%)}
 .metrics div,.quick button,.tracker-facts article{background:rgba(8,12,20,.78)}
 header{background:rgba(0,0,0,.38)}
 @media(prefers-reduced-motion:reduce){body:before{animation:none}}
+
+/* User-selectable immersive space themes */
+html,body{background:#000!important}
+body:after{background:transparent!important;opacity:0!important}
+.app{min-height:100vh;background:transparent;isolation:isolate}
+.app:before,.app:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transition:opacity .8s ease,background 1s ease}
+.app:before{opacity:1;background-color:#000;background-image:
+radial-gradient(1px 1px at 7% 12%,#fff 98%,transparent),radial-gradient(1px 1px at 19% 67%,#d7e9ff 98%,transparent),radial-gradient(2px 2px at 33% 31%,#fff 98%,transparent),radial-gradient(1px 1px at 48% 82%,#fff 98%,transparent),radial-gradient(1px 1px at 61% 18%,#c8ddff 98%,transparent),radial-gradient(2px 2px at 77% 56%,#fff 98%,transparent),radial-gradient(1px 1px at 91% 26%,#fff 98%,transparent);background-size:340px 290px}
+.app:after{opacity:.92;filter:blur(36px);background:
+radial-gradient(ellipse 34% 20% at 22% 30%,rgba(65,45,145,.12),transparent 72%),
+radial-gradient(ellipse 32% 18% at 79% 62%,rgba(22,91,130,.10),transparent 72%)}
+.app[data-space-theme="void"]:after{opacity:.38;background:radial-gradient(ellipse 38% 18% at 50% 50%,rgba(52,67,100,.12),transparent 72%)}
+.app[data-space-theme="supernova"]:after{opacity:1;background:
+radial-gradient(ellipse 22% 13% at 72% 28%,rgba(255,104,45,.30),transparent 70%),
+radial-gradient(ellipse 40% 17% at 68% 30%,rgba(173,45,125,.27),transparent 74%),
+radial-gradient(ellipse 34% 18% at 29% 72%,rgba(73,77,190,.24),transparent 72%),
+radial-gradient(ellipse 25% 14% at 17% 24%,rgba(255,181,72,.14),transparent 74%)}
+.app[data-space-theme="galaxy"]:after{opacity:1;background:
+radial-gradient(ellipse 48% 15% at 50% 45%,rgba(100,67,190,.28),transparent 72%),
+radial-gradient(ellipse 36% 13% at 57% 48%,rgba(20,145,172,.22),transparent 74%),
+radial-gradient(ellipse 30% 17% at 30% 75%,rgba(165,61,139,.20),transparent 72%),
+radial-gradient(ellipse 28% 12% at 84% 18%,rgba(50,91,170,.18),transparent 72%)}
+.theme-picker{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;padding:7px;border:1px solid rgba(132,161,204,.2);border-radius:14px;background:rgba(0,0,0,.55)}
+.theme-picker span{font:9px ui-monospace,monospace;letter-spacing:.12em;color:#8b9ab2;padding:0 7px}
+.theme-picker button{border:1px solid transparent;border-radius:9px;padding:8px 10px;background:rgba(18,25,39,.7);color:#c4d1e4;font-size:11px;cursor:pointer}
+.theme-picker button.selected{border-color:#82d9d1;background:rgba(72,139,151,.2);color:#a9fff0;box-shadow:0 0 18px rgba(86,201,198,.12)}
+header{flex-wrap:wrap;gap:12px}
+.hero aside,.detail,.card,.scene-wrap{background:rgba(3,5,11,.72);backdrop-filter:blur(13px)}
+@media(max-width:760px){.theme-picker{width:100%;margin:0;justify-content:space-between}.theme-picker span{width:100%;padding:2px 5px}.theme-picker button{flex:1;padding:9px 5px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){.app:before,.app:after{transition:none}}
