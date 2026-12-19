@@ -125,3 +125,12 @@ test("motion metrics reject out-of-range celestial coordinates",()=>{
   assert.equal(result.observationCount,1);
   assert.equal(result.pairs.length,0);
 });
+
+test("multi-exposure angular separation retains sub-arcsecond precision",()=>{
+  const delta=0.001/3600;
+  const result=angularTrackMetrics([
+    {observed_at:"2026-12-18T10:00:00.000Z",ra_deg:180,dec_deg:0},
+    {observed_at:"2026-12-18T10:01:00.000Z",ra_deg:180+delta,dec_deg:0}
+  ]);
+  assert.ok(Math.abs(result.pairs[0].separationArcsec-0.001)<1e-7);
+});
