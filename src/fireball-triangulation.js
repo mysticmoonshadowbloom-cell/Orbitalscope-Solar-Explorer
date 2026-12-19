@@ -43,7 +43,7 @@ function makeRay(o){
     east[1]*ce*Math.sin(az)+north[1]*ce*Math.cos(az)+up[1]*Math.sin(el),
     east[2]*ce*Math.sin(az)+north[2]*ce*Math.cos(az)+up[2]*Math.sin(el)
   ];
-  const origin=geodeticToEcef(Number(o.lat),Number(o.lon),Number(o.stationAltitudeM||0));
+  const origin=geodeticToEcef(Number(o.lat),Number(o.lon),Number(o.stationAltitudeM));
   const length=norm(d);
   return {origin,direction:d.map(v=>v/length),time:Date.parse(o.time)};
 }
@@ -59,6 +59,7 @@ export function triangulateFireballPoint(observations,options={}){
   const rows=(observations||[]).filter(o=>
     Number.isFinite(Number(o.lat))&&Math.abs(Number(o.lat))<=90&&
     Number.isFinite(Number(o.lon))&&Math.abs(Number(o.lon))<=180&&
+    Number.isFinite(Number(o.stationAltitudeM))&&Number(o.stationAltitudeM)>=-500&&Number(o.stationAltitudeM)<=9000&&
     Number.isFinite(Number(o.azimuth))&&Number(o.azimuth)>=0&&Number(o.azimuth)<360&&
     Number.isFinite(Number(o.elevation))&&Number(o.elevation)>0&&Number(o.elevation)<=90&&
     Number.isFinite(Date.parse(o.time))
