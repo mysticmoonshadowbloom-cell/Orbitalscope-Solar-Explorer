@@ -114,3 +114,5 @@ linear-gradient(180deg,rgba(0,0,0,.10),rgba(0,0,0,.35))}
 
 .recovery-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px}.recovery-report-heading h3{margin:0}.recovery-report-heading button{border:1px solid #3c536f;background:#101b2e;color:#9be2dc;border-radius:8px;padding:8px 11px;font-size:11px;cursor:pointer}.recovery-reports article small{font-size:10px;line-height:1.5;color:#8297b4}
 @media(max-width:420px){.recovery-report-heading{align-items:flex-start;flex-direction:column}}
+
+.recovery-triangulation-result{margin-top:12px;padding:13px;border:1px solid rgba(110,170,200,.32);border-radius:9px;background:rgba(5,18,29,.78);font-size:11px;line-height:1.6;color:#c8d8e9}.recovery-triangulation-result>b{color:#a9eee5}.recovery-triangulation-result ul{padding-left:18px;color:#9fb1c8}.recovery-triangulation-result li{margin:5px 0}
