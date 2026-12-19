@@ -1,0 +1,1 @@
+ALTER TABLE fireball_witness_observations ADD COLUMN IF NOT EXISTS observer_altitude_m double precision CHECK (observer_altitude_m IS NULL OR (observer_altitude_m >= -500 AND observer_altitude_m <= 9000));
