@@ -83,7 +83,6 @@ RA/Dec are celestial coordinates, not latitude/longitude. Site latitude/longitud
 
 ## Not yet implemented
 
-- Bias/dark/flat calibration and robust scientific image reduction.
 - Bias/dark/flat calibration, robust PSF fitting and calibrated astrometric centroiding.
 - Full multi-epoch target association with WCS/reference-catalogue systematic uncertainties, observer/timing corrections and independent residual validation. Current per-observation JPL matching is a screening stage.
 - Automated comet coma/tail morphology classifier.
