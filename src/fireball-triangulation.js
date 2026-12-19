@@ -57,7 +57,7 @@ export function triangulateFireballPoint(observations,options={}){
   const maxTimeDifferenceSeconds=options.maxTimeDifferenceSeconds??1;
   const minCrossingAngleDeg=options.minCrossingAngleDeg??2;
   const hasNumericValue=value=>value!==null&&value!==undefined&&!(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
-  const rows=(observations||[]).filter(o=>
+  const validRows=(observations||[]).filter(o=>
     hasNumericValue(o.lat)&&Math.abs(Number(o.lat))<=90&&
     hasNumericValue(o.lon)&&Math.abs(Number(o.lon))<=180&&
     hasNumericValue(o.stationAltitudeM)&&Number(o.stationAltitudeM)>=-500&&Number(o.stationAltitudeM)<=9000&&
@@ -65,7 +65,22 @@ export function triangulateFireballPoint(observations,options={}){
     hasNumericValue(o.elevation)&&Number(o.elevation)>0&&Number(o.elevation)<=90&&
     typeof o.time==="string"&&o.time.trim()!==""&&Number.isFinite(Date.parse(o.time))
   );
-  if(rows.length<2)return {status:"insufficient_sightlines",required:2,usable:rows.length,message:"At least two observations with valid time, observer coordinates, azimuth and elevation are required."};
+  // Multiple witnesses at one physical station do not create independent parallax.
+  // Retain one measurement per station cluster (1 km separation threshold).
+  const stationRows=[];
+  for(const row of validRows){
+    const lat1=rad(Number(row.lat)),lat2=rad(Number(row.lat));
+    const lon1=rad(Number(row.lon));
+    const distance=(a,b)=>{
+      const p1=rad(Number(a.lat)),p2=rad(Number(b.lat)),dl=rad(Number(b.lon)-Number(a.lon));
+      const dp=p2-p1,q=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      return 6371*2*Math.asin(Math.sqrt(Math.min(1,q)));
+    };
+    if(!stationRows.some(existing=>distance(existing,row)<1))stationRows.push(row);
+  }
+  const rows=stationRows;
+  const ignoredDuplicateStations=validRows.length-rows.length;
+  if(rows.length<2)return {status:"insufficient_distinct_stations",required:2,usable:rows.length,ignoredDuplicateStations,message:"At least two distinct observer stations separated by 1 km or more are required. Multiple witnesses at one station do not provide independent triangulation geometry."};
   const times=rows.map(o=>Date.parse(o.time)),spread=(Math.max(...times)-Math.min(...times))/1000;
   if(spread>maxTimeDifferenceSeconds)return {status:"not_time_synchronized",timeSpreadSeconds:spread,allowedSeconds:maxTimeDifferenceSeconds,message:"Sightlines are not sufficiently synchronized to represent the same atmospheric point. Do not combine different moments of a moving fireball."};
   const rays=rows.map(makeRay);
@@ -97,7 +112,7 @@ export function triangulateFireballPoint(observations,options={}){
     return {status:"non_atmospheric_solution",location,rmsMissDistanceM,message:"The intersection is outside the 0–200 km screening altitude range; inspect inputs and calibration."};
   return {
     status:"preliminary_atmospheric_point",location,
-    observerCount:rays.length,stationBaselineM,crossingAngleDeg:maxAngle,
+    observerCount:rays.length,ignoredDuplicateStations,stationBaselineM,crossingAngleDeg:maxAngle,
     timeSpreadSeconds:spread,rmsMissDistanceM,
     rangesM:ranges,
     quality:rmsMissDistanceM<=1000&&maxAngle>=5?"usable_for_expert_review":"low_confidence_review_required",
