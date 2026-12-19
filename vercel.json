@@ -1,0 +1,47 @@
+{
+  "installCommand": "pnpm install --no-frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "framework": "vite",
+  "rewrites": [
+    {
+      "source": "/api/recovery",
+      "destination": "/api/health?resource=recovery"
+    },
+    {
+      "source": "/api/auth/sign-up/email",
+      "destination": "/api/auth/get-session?__authPath=/api/auth/sign-up/email"
+    },
+    {
+      "source": "/api/auth/sign-in/email",
+      "destination": "/api/auth/get-session?__authPath=/api/auth/sign-in/email"
+    },
+    {
+      "source": "/signup",
+      "destination": "/"
+    },
+    {
+      "source": "/api/space/comets",
+      "destination": "/api/data?resource=comets"
+    },
+    {
+      "source": "/api/space/fireballs",
+      "destination": "/api/data?resource=fireballs"
+    },
+    {
+      "source": "/api/space/meteorites",
+      "destination": "/api/data?resource=meteorites"
+    },
+    {
+      "source": "/api/jpl/ephemeris",
+      "destination": "/api/data?resource=ephemeris"
+    },
+    {
+      "source": "/api/sky",
+      "destination": "/api/data?resource=sky"
+    },
+    {
+      "source": "/api/sky-calendar",
+      "destination": "/api/data?resource=calendar"
+    }
+  ]
+}
