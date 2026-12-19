@@ -4,7 +4,11 @@ import { getAuthenticatedUser, withUserTransaction } from "../lib/user-db.js";
 let pool;
 function getPool() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not configured");
-  if (!pool) pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 5000, ssl: { rejectUnauthorized: true } });
+  if (!pool) {
+    const databaseUrl = new URL(process.env.DATABASE_URL);
+    databaseUrl.searchParams.set("sslmode", "verify-full");
+    pool = new Pool({ connectionString: databaseUrl.toString(), max: 2, idleTimeoutMillis: 5000, connectionTimeoutMillis: 5000, ssl: { rejectUnauthorized: true } });
+  }
   return pool;
 }
 
