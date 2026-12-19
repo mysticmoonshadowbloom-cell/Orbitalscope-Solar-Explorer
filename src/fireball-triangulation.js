@@ -56,13 +56,14 @@ function makeRay(o){
 export function triangulateFireballPoint(observations,options={}){
   const maxTimeDifferenceSeconds=options.maxTimeDifferenceSeconds??1;
   const minCrossingAngleDeg=options.minCrossingAngleDeg??2;
+  const hasNumericValue=value=>value!==null&&value!==undefined&&!(typeof value==="string"&&value.trim()==="")&&Number.isFinite(Number(value));
   const rows=(observations||[]).filter(o=>
-    Number.isFinite(Number(o.lat))&&Math.abs(Number(o.lat))<=90&&
-    Number.isFinite(Number(o.lon))&&Math.abs(Number(o.lon))<=180&&
-    Number.isFinite(Number(o.stationAltitudeM))&&Number(o.stationAltitudeM)>=-500&&Number(o.stationAltitudeM)<=9000&&
-    Number.isFinite(Number(o.azimuth))&&Number(o.azimuth)>=0&&Number(o.azimuth)<360&&
-    Number.isFinite(Number(o.elevation))&&Number(o.elevation)>0&&Number(o.elevation)<=90&&
-    Number.isFinite(Date.parse(o.time))
+    hasNumericValue(o.lat)&&Math.abs(Number(o.lat))<=90&&
+    hasNumericValue(o.lon)&&Math.abs(Number(o.lon))<=180&&
+    hasNumericValue(o.stationAltitudeM)&&Number(o.stationAltitudeM)>=-500&&Number(o.stationAltitudeM)<=9000&&
+    hasNumericValue(o.azimuth)&&Number(o.azimuth)>=0&&Number(o.azimuth)<360&&
+    hasNumericValue(o.elevation)&&Number(o.elevation)>0&&Number(o.elevation)<=90&&
+    typeof o.time==="string"&&o.time.trim()!==""&&Number.isFinite(Date.parse(o.time))
   );
   if(rows.length<2)return {status:"insufficient_sightlines",required:2,usable:rows.length,message:"At least two observations with valid time, observer coordinates, azimuth and elevation are required."};
   const times=rows.map(o=>Date.parse(o.time)),spread=(Math.max(...times)-Math.min(...times))/1000;
