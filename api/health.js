@@ -9,8 +9,12 @@ function getPool() {
 }
 
 export default async function handler(req, res) {
-  if (req.query?.resource === "recovery" || req.url?.split("?")[1]?.split("&").includes("resource=recovery") || req.method === "POST") {
-    return recoveryHandler(req, res);
+  const requestUrl = new URL(req.url || "/", `https://${req.headers.host || "localhost"}`);
+  const resource = req.query?.resource || requestUrl.searchParams.get("resource");
+  if (resource === "recovery") return recoveryHandler(req, res);
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    return res.status(405).json({ error: "Method not allowed" });
   }
   try {
     const result = await getPool().query(`
