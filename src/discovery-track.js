@@ -15,8 +15,10 @@ export function angularTrackMetrics(observations){
     const ra1=rad(Number(a.ra_deg)),ra2=rad(Number(b.ra_deg));
     const dec1=rad(Number(a.dec_deg)),dec2=rad(Number(b.dec_deg));
     const dra=((ra2-ra1+Math.PI*3)%(2*Math.PI))-Math.PI;
-    const cosSep=Math.sin(dec1)*Math.sin(dec2)+Math.cos(dec1)*Math.cos(dec2)*Math.cos(dra);
-    const separation=deg(Math.acos(Math.max(-1,Math.min(1,cosSep))))*3600;
+    const sinHalfDec=Math.sin((dec2-dec1)/2);
+    const sinHalfRa=Math.sin(dra/2);
+    const haversine=sinHalfDec*sinHalfDec+Math.cos(dec1)*Math.cos(dec2)*sinHalfRa*sinHalfRa;
+    const separation=deg(2*Math.atan2(Math.sqrt(Math.max(0,haversine)),Math.sqrt(Math.max(0,1-haversine))))*3600;
     const y=Math.sin(dra)*Math.cos(dec2);
     const x=Math.cos(dec1)*Math.sin(dec2)-Math.sin(dec1)*Math.cos(dec2)*Math.cos(dra);
     const positionAngle=(deg(Math.atan2(y,x))+360)%360;
