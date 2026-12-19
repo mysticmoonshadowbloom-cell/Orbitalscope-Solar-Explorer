@@ -9,7 +9,7 @@ function observation(station,target,time="2026-12-19T10:00:00.000Z"){
  const east=-Math.sin(lon)*dx+Math.cos(lon)*dy;
  const north=-Math.sin(lat)*Math.cos(lon)*dx-Math.sin(lat)*Math.sin(lon)*dy+Math.cos(lat)*dz;
  const up=Math.cos(lat)*Math.cos(lon)*dx+Math.cos(lat)*Math.sin(lon)*dy+Math.sin(lat)*dz;
- return {lat:station[0],lon:station[1],azimuth:(deg(Math.atan2(east,north))+360)%360,elevation:deg(Math.atan2(up,Math.hypot(east,north))),time};
+ return {lat:station[0],lon:station[1],stationAltitudeM:station[2],azimuth:(deg(Math.atan2(east,north))+360)%360,elevation:deg(Math.atan2(up,Math.hypot(east,north))),time};
 }
 test("triangulates a synthetic synchronized atmospheric point",()=>{
  const target=[0,0,80000];
