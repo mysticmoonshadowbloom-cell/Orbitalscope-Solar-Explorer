@@ -23,3 +23,34 @@ nav button:hover,.scene-controls button:hover,.quick button:hover{color:#e6fbff;
 .metrics div,.quick button,.tracker-facts article{background:rgba(15,29,51,.76);border-color:rgba(95,133,177,.25)}
 .note{background:rgba(23,30,46,.72)}
 @media(prefers-reduced-motion:reduce){body:before{animation:none}*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* True black-space theme: no navy page wash */
+html,body{background:#000!important}
+body{background:#000!important;color:#edf3ff}
+body:before{opacity:.92;background-image:
+radial-gradient(1px 1px at 5% 8%,#fff 98%,transparent),
+radial-gradient(1px 1px at 13% 43%,#c8e8ff 98%,transparent),
+radial-gradient(2px 2px at 21% 78%,#fff 98%,transparent),
+radial-gradient(1px 1px at 29% 19%,#fff 98%,transparent),
+radial-gradient(1px 1px at 38% 61%,#d9e8ff 98%,transparent),
+radial-gradient(2px 2px at 47% 32%,#fff 98%,transparent),
+radial-gradient(1px 1px at 56% 88%,#c6e2ff 98%,transparent),
+radial-gradient(1px 1px at 64% 12%,#fff 98%,transparent),
+radial-gradient(2px 2px at 73% 53%,#fff 98%,transparent),
+radial-gradient(1px 1px at 82% 27%,#c8e8ff 98%,transparent),
+radial-gradient(1px 1px at 91% 72%,#fff 98%,transparent),
+radial-gradient(1px 1px at 97% 9%,#fff 98%,transparent);
+background-size:390px 330px;animation:star-drift 115s linear infinite}
+body:after{opacity:1;filter:blur(42px);background:
+radial-gradient(ellipse 38% 18% at 18% 28%,rgba(73,36,150,.28),transparent 72%),
+radial-gradient(ellipse 32% 16% at 78% 43%,rgba(0,105,157,.24),transparent 74%),
+radial-gradient(ellipse 42% 20% at 48% 78%,rgba(127,43,94,.17),transparent 74%),
+radial-gradient(ellipse 28% 15% at 92% 91%,rgba(30,95,115,.18),transparent 72%)}
+.app{background:transparent}
+.hero:before{background:radial-gradient(ellipse,rgba(82,54,158,.10),transparent 70%)}
+.hero aside,.detail,.card,.scene-wrap{background:rgba(5,7,13,.76);border-color:rgba(126,157,194,.24)}
+.scene-wrap{background:radial-gradient(ellipse at 50% 48%,rgba(25,60,91,.13),transparent 64%),rgba(0,0,0,.22)}
+.scene{background:transparent}
+.metrics div,.quick button,.tracker-facts article{background:rgba(8,12,20,.78)}
+header{background:rgba(0,0,0,.38)}
+@media(prefers-reduced-motion:reduce){body:before{animation:none}}
