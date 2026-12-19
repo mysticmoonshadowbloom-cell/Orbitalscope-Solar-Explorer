@@ -69,8 +69,6 @@ export function triangulateFireballPoint(observations,options={}){
   // Retain one measurement per station cluster (1 km separation threshold).
   const stationRows=[];
   for(const row of validRows){
-    const lat1=rad(Number(row.lat)),lat2=rad(Number(row.lat));
-    const lon1=rad(Number(row.lon));
     const distance=(a,b)=>{
       const p1=rad(Number(a.lat)),p2=rad(Number(b.lat)),dl=rad(Number(b.lon)-Number(a.lon));
       const dp=p2-p1,q=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
