@@ -62,7 +62,7 @@ async function recoveryHandler(req, res) {
           ),
           db.query(
             `select id,witness_label,observed_at,observed_time_local,timezone_offset_minutes,
-                    observer_latitude,observer_longitude,azimuth_true_north_deg,elevation_deg,
+                    observer_latitude,observer_longitude,observer_altitude_m,azimuth_true_north_deg,elevation_deg,
                     duration_seconds,observation_notes,created_at
              from fireball_witness_observations
              where user_id=$1 order by observed_at desc limit 1000`,
@@ -125,12 +125,14 @@ async function recoveryHandler(req, res) {
       const longitude = Number(body.longitude);
       const azimuth = Number(body.azimuth);
       const elevation = numberOrNull(body.elevation);
+      const observerAltitudeM = numberOrNull(body.observerAltitudeM);
       const duration = numberOrNull(body.durationSeconds);
       const witness = String(body.witnessLabel || "Unidentified witness").trim();
       const notes = String(body.observationNotes || "").trim();
       if (!observedAt || !String(body.observedTimeLocal || "").trim() || !inRange(latitude,-90,90) ||
           !inRange(longitude,-180,180) || !inRange(azimuth,0,359.999999) ||
           (elevation !== null && !inRange(elevation,0,90)) ||
+          (observerAltitudeM !== null && !inRange(observerAltitudeM,-500,9000)) ||
           (duration !== null && (!Number.isFinite(duration) || duration < 0)) ||
           !witness || witness.length > 120 || notes.length > 4000) {
         return res.status(400).json({ error: "Check witness, observation time, coordinates, azimuth and optional measurements." });
@@ -138,12 +140,12 @@ async function recoveryHandler(req, res) {
       const result = await withUserTransaction(user.id, async (db) => db.query(
         `insert into fireball_witness_observations
          (user_id,witness_label,observed_at,observed_time_local,timezone_offset_minutes,
-          observer_latitude,observer_longitude,azimuth_true_north_deg,elevation_deg,duration_seconds,observation_notes)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          observer_latitude,observer_longitude,observer_altitude_m,azimuth_true_north_deg,elevation_deg,duration_seconds,observation_notes)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
          returning id,witness_label,observed_at,observed_time_local,timezone_offset_minutes,
-          observer_latitude,observer_longitude,azimuth_true_north_deg,elevation_deg,
+          observer_latitude,observer_longitude,observer_altitude_m,azimuth_true_north_deg,elevation_deg,
           duration_seconds,observation_notes,created_at`,
-        [user.id,witness,observedAt,String(body.observedTimeLocal),timezoneOffsetMinutes,latitude,longitude,azimuth,elevation,duration,notes]
+        [user.id,witness,observedAt,String(body.observedTimeLocal),timezoneOffsetMinutes,latitude,longitude,observerAltitudeM,azimuth,elevation,duration,notes]
       ));
       return res.status(201).json({ sighting: result.rows[0], private: true });
     }
