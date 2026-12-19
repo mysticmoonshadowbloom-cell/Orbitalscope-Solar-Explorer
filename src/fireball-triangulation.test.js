@@ -29,3 +29,19 @@ test("rejects azimuth-only records",()=>{
  const rows=[{lat:0,lon:-1,stationAltitudeM:0,azimuth:90,time:"2026-12-19T10:00:00Z"},{lat:0,lon:1,stationAltitudeM:0,azimuth:270,time:"2026-12-19T10:00:00Z"}];
  assert.equal(triangulateFireballPoint(rows).status,"insufficient_sightlines");
 });
+
+test("rejects missing observer altitude instead of silently treating it as sea level",()=>{
+ const target=[0,0,80000];
+ const rows=[observation([0,-1,0],target),observation([0,1,0],target),observation([1,0,0],target)].map(row=>({...row,stationAltitudeM:null}));
+ const result=triangulateFireballPoint(rows);
+ assert.equal(result.status,"insufficient_sightlines");
+ assert.equal(result.usable,0);
+});
+test("rejects blank coordinates instead of coercing them to zero",()=>{
+ const target=[0,0,80000];
+ const rows=[observation([0,-1,0],target),observation([0,1,0],target),observation([1,0,0],target)];
+ rows[0].lat="";
+ const result=triangulateFireballPoint(rows);
+ assert.equal(result.status,"insufficient_sightlines");
+ assert.equal(result.usable,2);
+});
